@@ -41,9 +41,9 @@ object TunerConstants {
     val driveMotor = DCMotor.getKrakenX60Foc(1)!!
     val steerMotor = DCMotor.getKrakenX44(1)!!
 
-    private val driveGearRatio = if (Robot.isCompBot) 7.125 else 6.746031746031747
-    private val steerGearRatio = if (Robot.isCompBot) 18.75 else 21.428571428571427
-    private val wheelRadiusInches = 2.0 * if (Robot.isCompBot) ((89.5 / 96.0) * (97.0 / 96.0)) else (0.950495049505 * (9.33 / 8.0) * (0.9479) * (106.0 / 96.0) * (91.0 / 96.0) * (94.5/96.0))
+    private val driveGearRatio = 6.0
+    private val steerGearRatio = 25.9
+    private val wheelRadiusInches = 1.75
 
     // The steer motor uses any SwerveModule.SteerRequestType control request with the
     // output type specified by SwerveModuleConstants.SteerMotorClosedLoopOutput
@@ -51,7 +51,7 @@ object TunerConstants {
         kP = 2.4817 * steerGearRatio
         kI = 0.0
         kD = 0.0
-        kS = 0.073174
+        kS = 0.0
         kV = 2.6622
         kA = 0.05389
         StaticFeedforwardSign = StaticFeedforwardSignValue.UseClosedLoopSign
@@ -60,22 +60,12 @@ object TunerConstants {
     // When using closed-loop control, the drive motor uses the control
     // output type specified by SwerveModuleConstants.DriveMotorClosedLoopOutput
     private val driveGains: Slot0Configs = Slot0Configs().apply {
-        if (Robot.isCompBot) {
-            kP = 0.1875
-            kI = 0.0
-            kD = 0.0
-            kS = 0.15
-            kV = 0.1265
-            kA = 0.00892
-        } else {
-            kP = 0.135
-            kI = 0.0
-            kD = 0.0
-            kS = 0.15
-            kV = 0.087
-            kA = 0.00892
-        }
-
+        kP = 0.135
+        kI = 0.0
+        kD = 0.0
+        kS = 0.15
+        kV = 0.087
+        kA = 0.00892
     }
 
     // CAN bus that the devices are located on;
@@ -84,7 +74,7 @@ object TunerConstants {
 
     // Theoretical free speed at 12 V applied output;
     // This needs to be tuned to your individual robot
-    val kSpeedAt12Volts: LinearVelocity = (driveMotor.freeSpeedRadPerSec / driveGearRatio * wheelRadiusInches.inches.asFeet).feetPerSecond * 0.9  //3.91.metersPerSecond (12.8 fps) -2025
+    val kSpeedAt12Volts: LinearVelocity = (driveMotor.freeSpeedRadPerSec / driveGearRatio * wheelRadiusInches.inches.asFeet).feetPerSecond * 0.9
     val robotWeight = 150.0.pounds
     // Max linear acceleration (m/s²) = force per amp * (60 amp stator current limit - free current) * gear ratio * 85% drivetrain efficiency / wheel radius / robot mass
     val kMaxAcceleration: LinearAcceleration = (driveMotor.KtNMPerAmp * (60.0 - driveMotor.freeCurrentAmps) * driveGearRatio * 0.85 / wheelRadiusInches.inches.asMeters / robotWeight.asKilograms).metersPerSecondPerSecond
@@ -97,7 +87,7 @@ object TunerConstants {
 
     val driveMaxCurrentLimits = CurrentLimits(40.0, 50.0, 0.5)
     val driveAutoCurrentLimits = driveMaxCurrentLimits
-    val driveTeleCurrentLimits = CurrentLimits(33.0, 33.0, 0.5)
+    val driveTeleCurrentLimits = CurrentLimits(40.0, 50.0, 0.5)
 
     private val constantCreator: SwerveModuleConstantsFactory<TalonFXConfiguration, TalonFXConfiguration, CANcoderConfiguration> =
         SwerveModuleConstantsFactory<TalonFXConfiguration, TalonFXConfiguration, CANcoderConfiguration>().apply {
@@ -135,7 +125,7 @@ object TunerConstants {
              * Found by wedging an object inside the drive wheel (preventing the wheel from spinning) then
              * measuring the change of the drive motor position when the steer turret is rotated 1 rotation.
              **/
-            CouplingGearRatio = if (Robot.isCompBot) 3.125 else 3.5714285714285716
+            CouplingGearRatio = 1.0/6.0
 
             /**
              * Type of closed loop output: Torque or Voltage
@@ -169,8 +159,8 @@ object TunerConstants {
              * The remote sensor feedback type to use for the steer motors;
              * When not Pro-licensed, FusedCANcoder/SyncCANcoder automatically falls back to RemoteCANcoder
             */
-            // Sync doesn't work in sim
-            FeedbackSource = if (isReal) SwerveModuleConstants.SteerFeedbackType.SyncCANcoder else SwerveModuleConstants.SteerFeedbackType.FusedCANcoder
+            // Sync doesn't work in sim //TODO: Make clear that it uses Fused and find a way to not
+//            FeedbackSource = if (isReal) SwerveModuleConstants.SteerFeedbackType.SyncCANcoder else SwerveModuleConstants.SteerFeedbackType.FusedCANcoder
 
             /** Moment of Inertia. Only used in simulation */
             DriveInertia = 0.025
@@ -184,15 +174,15 @@ object TunerConstants {
         }
 
     //Usually swerve drives are square
-    val moduleTrackWidth = 11.0.inches
+    val moduleTrackWidth = 12.75.inches
 
     val frontLeft = ModuleConfig(
         Talons.FRONT_LEFT_DRIVE,
         Talons.FRONT_LEFT_STEER,
         CANCoders.FRONT_LEFT,
         driveMotorInverted = false,
-        steerMotorInverted = true,
-        encoderInverted = false,
+        steerMotorInverted = false,
+        encoderInverted = true,
         moduleTranslationMeters = Translation2d(moduleTrackWidth, moduleTrackWidth),
         id = 0,
         wheelRadiusOverride = null,
@@ -204,8 +194,8 @@ object TunerConstants {
         Talons.FRONT_RIGHT_STEER,
         CANCoders.FRONT_RIGHT,
         driveMotorInverted = false,
-        steerMotorInverted = true,
-        encoderInverted = false,
+        steerMotorInverted = false,
+        encoderInverted = true,
         moduleTranslationMeters = Translation2d(moduleTrackWidth, -moduleTrackWidth),
         id = 1,
         wheelRadiusOverride = null,
@@ -217,8 +207,8 @@ object TunerConstants {
         Talons.BACK_LEFT_STEER,
         CANCoders.BACK_LEFT,
         driveMotorInverted = false,
-        steerMotorInverted = true,
-        encoderInverted = false,
+        steerMotorInverted = false,
+        encoderInverted = true,
         moduleTranslationMeters = Translation2d(-moduleTrackWidth, moduleTrackWidth),
         id = 2,
         wheelRadiusOverride = null,
@@ -230,8 +220,8 @@ object TunerConstants {
         Talons.BACK_RIGHT_STEER,
         CANCoders.BACK_RIGHT,
         driveMotorInverted = false,
-        steerMotorInverted = true,
-        encoderInverted = false,
+        steerMotorInverted = false,
+        encoderInverted = true,
         moduleTranslationMeters = Translation2d(-moduleTrackWidth, -moduleTrackWidth),
         id = 3,
         wheelRadiusOverride = null,

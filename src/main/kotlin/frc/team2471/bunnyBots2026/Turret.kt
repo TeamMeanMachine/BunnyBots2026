@@ -3,6 +3,7 @@ package frc.team2471.bunnyBots2026
 import com.ctre.phoenix6.controls.DutyCycleOut
 import com.ctre.phoenix6.controls.NeutralOut
 import com.ctre.phoenix6.controls.PositionVoltage
+import com.ctre.phoenix6.hardware.CANdi
 import edu.wpi.first.math.geometry.Pose2d
 import edu.wpi.first.math.system.plant.DCMotor
 import edu.wpi.first.units.measure.Angle
@@ -30,9 +31,10 @@ import org.team2471.frc.lib.util.translation
 object Turret: SubsystemBase("Turret") {
     val ZERO_POSITION = 0.0.degrees
 
-    val turretMotor = LoggedTalonFX(Talons.TURRET_0)
+    val turretMotor = LoggedTalonFX(Talons.TURRET)
     val zeroLimitSwitch = DigitalInput(DigitalSensors.TURRET_ZERO_SWITCH)
-    val zeroLimitSwitchPressed get() = zeroLimitSwitch.get()
+    val zeroLimitSwitchPressed get() = false//zeroLimitSwitch.get()
+    val turretCandi = CANdi(CANSensors.TURRET_CANDI)
 
     // TODO: factor in turret offset from drivebase if applicable
 
@@ -40,7 +42,7 @@ object Turret: SubsystemBase("Turret") {
     var robotCentricSetpoint = 0.0.degrees
         set(value) {
             field = value.unWrap(turretMotor.position.value)
-            turretMotor.setControl(PositionVoltage(field))
+//            turretMotor.setControl(PositionVoltage(field))
         }
 
     val robotCentricPosition get() = turretMotor.position.value
@@ -56,7 +58,6 @@ object Turret: SubsystemBase("Turret") {
 
             p(0.4)
         }
-        turretMotor.addFollower(Talons.TURRET_1)
 
         turretMotor.configSim(DCMotor.getKrakenX60(2), 0.01)
     }

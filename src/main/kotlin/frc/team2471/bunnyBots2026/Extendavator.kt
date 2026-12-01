@@ -2,6 +2,7 @@ package frc.team2471.bunnyBots2026
 
 import com.ctre.phoenix6.controls.MotionMagicVoltage
 import com.ctre.phoenix6.controls.PositionVoltage
+import com.ctre.phoenix6.hardware.TalonFXS
 import edu.wpi.first.math.system.plant.DCMotor
 import edu.wpi.first.units.measure.Angle
 import edu.wpi.first.units.measure.AngularVelocity
@@ -11,6 +12,7 @@ import edu.wpi.first.units.measure.Time
 import edu.wpi.first.wpilibj2.command.Command
 import edu.wpi.first.wpilibj2.command.SubsystemBase
 import org.littletonrobotics.junction.AutoLogOutput
+import org.team2471.frc.lib.control.commands.onlyRunWhileFalse
 import org.team2471.frc.lib.control.commands.runCommand
 import org.team2471.frc.lib.hardware.ctre.addFollower
 import org.team2471.frc.lib.hardware.ctre.applyConfiguration
@@ -34,9 +36,12 @@ import org.team2471.frc.lib.units.rotations
 import org.team2471.frc.lib.units.seconds
 
 object Extendavator: SubsystemBase("Extendavator") {
-    val elevatorMotor = LoggedTalonFX(Talons.ELEVATOR_0)
-    val extensionMotor = LoggedTalonFX(Talons.EXTENSION)
-    val pivotMotor = LoggedTalonFX(Talons.INTAKE_PIVOT)
+    val elevatorMotor = LoggedTalonFX(Talons.ELEVATOR_0, CANivores.ELEVATOR_CAN)
+    val extensionMotor = LoggedTalonFX(Talons.EXTENSION, CANivores.ELEVATOR_CAN)
+    val pivotMotor = LoggedTalonFX(Talons.WRIST, CANivores.ELEVATOR_CAN)
+
+    val elevatorEncoder = TalonFXS(Talons.ELEVATOR_ENCODER, CANivores.ELEVATOR_CAN)
+    val extensionEncoder = TalonFXS(Talons.EXTENSION_ENCODER, CANivores.ELEVATOR_CAN)
 
     val MAX_ELEVATOR_VELOCITY = 30.0.inchesPerSecond
     val MAX_EXTENSION_VELOCITY = 30.0.inchesPerSecond
@@ -53,9 +58,9 @@ object Extendavator: SubsystemBase("Extendavator") {
     fun setHeight(value: Distance, velocity: LinearVelocity? = null) {
         val safeValue = value.coerceIn(0.0.inches, 59.25.inches)
         if (velocity != null) {
-            elevatorMotor.setControl(PositionVoltage(safeValue.asInches).withVelocity(velocity.asInchesPerSecond))
+//            elevatorMotor.setControl(PositionVoltage(safeValue.asInches).withVelocity(velocity.asInchesPerSecond))
         } else {
-            elevatorMotor.setControl(MotionMagicVoltage(safeValue.asInches))
+//            elevatorMotor.setControl(MotionMagicVoltage(safeValue.asInches))
         }
         heightSetpoint = safeValue
     }
@@ -69,9 +74,9 @@ object Extendavator: SubsystemBase("Extendavator") {
     fun setExtension(value: Distance, velocity: LinearVelocity? = null) {
         val safeValue = value.coerceIn(MIN_EXTENSION_DIST, MAX_EXTENSION_DIST)
         if (velocity != null) {
-            extensionMotor.setControl(PositionVoltage(safeValue.asInches).withVelocity(velocity.asInchesPerSecond))
+//            extensionMotor.setControl(PositionVoltage(safeValue.asInches).withVelocity(velocity.asInchesPerSecond))
         } else {
-            extensionMotor.setControl(MotionMagicVoltage(safeValue.asInches))
+//            extensionMotor.setControl(MotionMagicVoltage(safeValue.asInches))
         }
 //        println("set exension $safeValue")
         extensionSetpoint = safeValue
@@ -84,9 +89,9 @@ object Extendavator: SubsystemBase("Extendavator") {
     fun setPivot(value: Angle, velocity: AngularVelocity? = null) {
         val safeValue = value.coerceIn(-90.0.degrees, 0.0.degrees)
         if (velocity != null) {
-            pivotMotor.setControl(PositionVoltage(safeValue.asRotations).withVelocity(velocity))
+//            pivotMotor.setControl(PositionVoltage(safeValue.asRotations).withVelocity(velocity))
         } else {
-            pivotMotor.setControl(MotionMagicVoltage(safeValue.asRotations))
+//            pivotMotor.setControl(MotionMagicVoltage(safeValue.asRotations))
         }
         pivotSetpoint = safeValue
     }

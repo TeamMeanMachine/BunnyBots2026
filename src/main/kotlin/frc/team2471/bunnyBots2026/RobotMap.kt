@@ -2,6 +2,8 @@
 
 package frc.team2471.bunnyBots2026
 
+import com.ctre.phoenix6.CANBus
+
 object Sparks {
 }
 
@@ -13,32 +15,36 @@ object DigitalSensors {
 }
 
 object Talons {
-    const val FRONT_RIGHT_DRIVE = 23
-    const val FRONT_RIGHT_STEER = 22
+    const val FRONT_RIGHT_DRIVE = 8
+    const val FRONT_RIGHT_STEER = 14
 
-    const val FRONT_LEFT_DRIVE = 16
-    const val FRONT_LEFT_STEER = 15
+    const val FRONT_LEFT_DRIVE = 20
+    const val FRONT_LEFT_STEER = 6
 
-    const val BACK_RIGHT_DRIVE = 1
-    const val BACK_RIGHT_STEER = 24
+    const val BACK_RIGHT_DRIVE = 24
+    const val BACK_RIGHT_STEER = 19
 
-    const val BACK_LEFT_DRIVE = 10
-    const val BACK_LEFT_STEER = 11
+    const val BACK_LEFT_DRIVE = 7
+    const val BACK_LEFT_STEER = 21
 
-    const val INTAKE_ROLLER = 54
-    const val INTAKE_PIVOT = 55
-    const val ELEVATOR_0 = 60
-    const val ELEVATOR_1 = 59
-    const val EXTENSION = 58
-    const val TURRET_0 = 57
-    const val TURRET_1 = 56
+    const val INTAKE_ROLLER = 10
+    const val WRIST = 13
+    const val ELEVATOR_0 = 25
+    const val ELEVATOR_1 = 2
+    const val EXTENSION = 26
+    const val TURRET = 11
+
+    const val ELEVATOR_ENCODER = 3
+    const val EXTENSION_ENCODER = 4
 }
 
 object CANCoders {
-    const val FRONT_RIGHT = 31
-    const val FRONT_LEFT = 30
-    const val BACK_RIGHT = 32
-    const val BACK_LEFT = 33
+    const val FRONT_RIGHT = 1
+    const val FRONT_LEFT = 3
+    const val BACK_RIGHT = 2
+    const val BACK_LEFT = 5
+
+    const val WRIST = 36
 }
 
 object PWMPort {
@@ -48,11 +54,13 @@ object ServoPort {
 }
 
 object CANivores {
+    val ELEVATOR_CAN = CANBus("Ken A Vore")
 }
 
 object CANSensors {
-    const val PIGEON = 52
-    const val INTAKE_CANRANGE = -1
+    const val PIGEON = 4
+    const val INTAKE_CANRANGE = 36
+    const val TURRET_CANDI = 5
 }
 
 object I2CPort {
