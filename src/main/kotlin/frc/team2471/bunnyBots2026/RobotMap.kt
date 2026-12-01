@@ -34,7 +34,7 @@ object Talons {
     const val EXTENSION = 26
     const val TURRET = 11
 
-    const val ELEVATOR_ENCODER = 3
+    const val ELEVATOR_ENCODER = 15
     const val EXTENSION_ENCODER = 4
 }
 

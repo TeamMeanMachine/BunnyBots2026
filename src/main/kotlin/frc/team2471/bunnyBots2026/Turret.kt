@@ -4,6 +4,7 @@ import com.ctre.phoenix6.controls.DutyCycleOut
 import com.ctre.phoenix6.controls.NeutralOut
 import com.ctre.phoenix6.controls.PositionVoltage
 import com.ctre.phoenix6.hardware.CANdi
+import com.ctre.phoenix6.signals.StaticFeedforwardSignValue
 import edu.wpi.first.math.geometry.Pose2d
 import edu.wpi.first.math.system.plant.DCMotor
 import edu.wpi.first.units.measure.Angle
@@ -20,7 +21,11 @@ import org.team2471.frc.lib.control.commands.waitUntilCommand
 import org.team2471.frc.lib.hardware.ctre.addFollower
 import org.team2471.frc.lib.hardware.ctre.applyConfiguration
 import org.team2471.frc.lib.hardware.ctre.currentLimits
+import org.team2471.frc.lib.hardware.ctre.motionMagic
 import org.team2471.frc.lib.hardware.ctre.p
+import org.team2471.frc.lib.hardware.ctre.s
+import org.team2471.frc.lib.hardware.ctre.sensorToMechanismRatio
+import org.team2471.frc.lib.hardware.ctre.statorCurrentLimit
 import org.team2471.frc.lib.hardware.loggedMotors.LoggedTalonFX
 import org.team2471.frc.lib.units.asRotation2d
 import org.team2471.frc.lib.units.degrees
@@ -56,7 +61,11 @@ object Turret: SubsystemBase("Turret") {
         turretMotor.applyConfiguration {
             currentLimits(30.0, 40.0, 1.0)
 
-            p(0.4)
+            p(25.0)
+            s(0.2, StaticFeedforwardSignValue.UseVelocitySign)
+            statorCurrentLimit(60.0)
+//            sensorToMechanismRatio(37.0)
+            motionMagic(100.0, 15.0)
         }
 
         turretMotor.configSim(DCMotor.getKrakenX60(2), 0.01)

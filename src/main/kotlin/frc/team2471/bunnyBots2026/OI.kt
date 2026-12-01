@@ -89,14 +89,15 @@ object OI: SubsystemBase("OI") {
 
 
         driverController.a().onTrue(runOnceCommand(Extendavator) { Extendavator.stow() })
+        driverController.b().onTrue(runOnceCommand(Extendavator) { Extendavator.goToPose(Pose.SCORE_BASE) })
 
-        driverController.rightTrigger().whileTrue(score())
-        driverController.leftTrigger(0.05).whileTrue(groundIntake())
+//        driverController.rightTrigger().whileTrue(score())
+//        driverController.leftTrigger(0.05).whileTrue(groundIntake())
 
 
-        driverController.x().whileTrue(simpleLineUpAndAim())
-        driverController.b().whileTrue(Turret.pointTowardDriveTranslation())
-        driverController.y().onTrue(Turret.zero())
+//        driverController.x().whileTrue(simpleLineUpAndAim())
+//        driverController.b().whileTrue(Turret.pointTowardDriveTranslation())
+//        driverController.y().onTrue(Turret.zero())
 //        driverController.x().whileTrue(Drive.joystickDriveAlongLineSegment(Translation2d(0.0, 0.0), Translation2d(2.0, 10.0)))
 
 

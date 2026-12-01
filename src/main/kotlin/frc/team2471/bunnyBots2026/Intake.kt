@@ -9,6 +9,7 @@ import org.littletonrobotics.junction.AutoLogOutput
 import org.team2471.frc.lib.control.commands.runCommand
 import org.team2471.frc.lib.hardware.ctre.applyConfiguration
 import org.team2471.frc.lib.hardware.ctre.currentLimits
+import org.team2471.frc.lib.hardware.ctre.statorCurrentLimit
 import org.team2471.frc.lib.hardware.loggedMotors.LoggedTalonFX
 
 object Intake: SubsystemBase("Intake") {
@@ -28,7 +29,8 @@ object Intake: SubsystemBase("Intake") {
 
     init {
         rollerMotor.applyConfiguration {
-            currentLimits(10.0, 30.0, 1.0)
+            currentLimits(1.0, 30.0, 1.0)
+            statorCurrentLimit(30.0)
         }
 
         rollerMotor.configSim(DCMotor.getKrakenX44(1), 0.1)
@@ -42,10 +44,10 @@ object Intake: SubsystemBase("Intake") {
                 rollerSetpoint = 0.0
             }
             State.INTAKE -> {
-                rollerSetpoint = 10.0
+                rollerSetpoint = 0.5
             }
             State.SPIT -> {
-                rollerSetpoint = -10.0
+                rollerSetpoint = -0.5
             }
         }
     }

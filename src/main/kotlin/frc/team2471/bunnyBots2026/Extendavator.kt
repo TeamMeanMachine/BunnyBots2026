@@ -3,6 +3,7 @@ package frc.team2471.bunnyBots2026
 import com.ctre.phoenix6.controls.MotionMagicVoltage
 import com.ctre.phoenix6.controls.PositionVoltage
 import com.ctre.phoenix6.hardware.TalonFXS
+import com.ctre.phoenix6.signals.GravityTypeValue
 import edu.wpi.first.math.system.plant.DCMotor
 import edu.wpi.first.units.measure.Angle
 import edu.wpi.first.units.measure.AngularVelocity
@@ -17,6 +18,8 @@ import org.team2471.frc.lib.control.commands.runCommand
 import org.team2471.frc.lib.hardware.ctre.addFollower
 import org.team2471.frc.lib.hardware.ctre.applyConfiguration
 import org.team2471.frc.lib.hardware.ctre.currentLimits
+import org.team2471.frc.lib.hardware.ctre.g
+import org.team2471.frc.lib.hardware.ctre.motionMagic
 import org.team2471.frc.lib.hardware.ctre.p
 import org.team2471.frc.lib.hardware.ctre.sensorToMechanismRatio
 import org.team2471.frc.lib.hardware.loggedMotors.LoggedTalonFX
@@ -24,7 +27,10 @@ import org.team2471.frc.lib.units.asDegrees
 import org.team2471.frc.lib.units.asDegreesPerSecond
 import org.team2471.frc.lib.units.asInches
 import org.team2471.frc.lib.units.asInchesPerSecond
+import org.team2471.frc.lib.units.asInchesPerSecondPerSecond
 import org.team2471.frc.lib.units.asRotations
+import org.team2471.frc.lib.units.asRotationsPerSecond
+import org.team2471.frc.lib.units.asRotationsPerSecondPerSecond
 import org.team2471.frc.lib.units.degrees
 import org.team2471.frc.lib.units.degreesPerSecond
 import org.team2471.frc.lib.units.degreesPerSecondPerSecond
@@ -33,6 +39,8 @@ import org.team2471.frc.lib.units.inches
 import org.team2471.frc.lib.units.inchesPerSecond
 import org.team2471.frc.lib.units.inchesPerSecondPerSecond
 import org.team2471.frc.lib.units.rotations
+import org.team2471.frc.lib.units.rotationsPerSecond
+import org.team2471.frc.lib.units.rotationsPerSecondPerSecond
 import org.team2471.frc.lib.units.seconds
 
 object Extendavator: SubsystemBase("Extendavator") {
@@ -43,13 +51,13 @@ object Extendavator: SubsystemBase("Extendavator") {
     val elevatorEncoder = TalonFXS(Talons.ELEVATOR_ENCODER, CANivores.ELEVATOR_CAN)
     val extensionEncoder = TalonFXS(Talons.EXTENSION_ENCODER, CANivores.ELEVATOR_CAN)
 
-    val MAX_ELEVATOR_VELOCITY = 30.0.inchesPerSecond
-    val MAX_EXTENSION_VELOCITY = 30.0.inchesPerSecond
-    val MAX_PIVOT_VELOCITY = 50.0.degreesPerSecond
+    val MAX_ELEVATOR_VELOCITY = 1500.0.inchesPerSecond
+    val MAX_EXTENSION_VELOCITY = 800.0.inchesPerSecond
+    val MAX_PIVOT_VELOCITY = 30.0.rotationsPerSecond
 
-    val MAX_ELEVATOR_ACCELERATION = 10.0.inchesPerSecondPerSecond
-    val MAX_EXTENSION_ACCELERATION = 10.0.inchesPerSecondPerSecond
-    val MAX_PIVOT_ACCELERATION = 2.0.degreesPerSecondPerSecond
+    val MAX_ELEVATOR_ACCELERATION = 800.0.inchesPerSecondPerSecond
+    val MAX_EXTENSION_ACCELERATION = 800.0.inchesPerSecondPerSecond
+    val MAX_PIVOT_ACCELERATION = 40.0.rotationsPerSecondPerSecond
 
     @get:AutoLogOutput(key = "Extendavator/heightSetpoint")
     var heightSetpoint = 0.0.feet
@@ -126,9 +134,10 @@ object Extendavator: SubsystemBase("Extendavator") {
         elevatorMotor.applyConfiguration {
             currentLimits(30.0, 40.0, 1.0)
             sensorToMechanismRatio(1.0/5.33)
-//            motionMagic(MAX_ELEVATOR_VELOCITY.asInchesPerSecond, MAX_ELEVATOR_ACCELERATION.asInchesPerSecondPerSecond)
+            motionMagic(MAX_ELEVATOR_VELOCITY.asInchesPerSecond, MAX_ELEVATOR_ACCELERATION.asInchesPerSecondPerSecond)
 
-            p(0.2)
+            p(1.0)
+            g(0.4, GravityTypeValue.Elevator_Static)
         }
         elevatorMotor.addFollower(Talons.ELEVATOR_1)
 
@@ -139,9 +148,9 @@ object Extendavator: SubsystemBase("Extendavator") {
             //        Motor to sprocket ratio * 12 tooth sprocket * 0.25in chain link length
             sensorToMechanismRatio(1.0/((14.0/40.0) * 12.0 * 0.25))
 
-//            motionMagic(MAX_EXTENSION_VELOCITY.asInchesPerSecond, MAX_EXTENSION_ACCELERATION.asInchesPerSecondPerSecond)
+            motionMagic(MAX_EXTENSION_VELOCITY.asInchesPerSecond, MAX_EXTENSION_ACCELERATION.asInchesPerSecondPerSecond)
 
-            p(0.4)
+            p(1.2)
         }
 
         extensionMotor.configSim(DCMotor.getKrakenX44(1), 0.0000000000001)
@@ -150,9 +159,11 @@ object Extendavator: SubsystemBase("Extendavator") {
             currentLimits(30.0, 40.0, 1.0)
             sensorToMechanismRatio(33.75)
 
-//            motionMagic(MAX_PIVOT_VELOCITY.asDegreesPerSecond, MAX_PIVOT_ACCELERATION.asDegreesPerSecondPerSecond)
+            motionMagic(MAX_PIVOT_VELOCITY.asRotationsPerSecond, MAX_PIVOT_ACCELERATION.asRotationsPerSecondPerSecond)
 
-            p(36.3)
+            p(36.3) // double check
+
+            g(0.31, GravityTypeValue.Arm_Cosine)
         }
 
         pivotMotor.configSim(DCMotor.getKrakenX44(1), 0.00000000000001)
