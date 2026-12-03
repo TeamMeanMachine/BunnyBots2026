@@ -8,6 +8,7 @@ import edu.wpi.first.wpilibj2.command.SubsystemBase
 import org.littletonrobotics.junction.AutoLogOutput
 import org.team2471.frc.lib.control.commands.runCommand
 import org.team2471.frc.lib.hardware.ctre.applyConfiguration
+import org.team2471.frc.lib.hardware.ctre.brakeMode
 import org.team2471.frc.lib.hardware.ctre.currentLimits
 import org.team2471.frc.lib.hardware.ctre.statorCurrentLimit
 import org.team2471.frc.lib.hardware.loggedMotors.LoggedTalonFX
@@ -31,6 +32,7 @@ object Intake: SubsystemBase("Intake") {
         rollerMotor.applyConfiguration {
             currentLimits(1.0, 30.0, 1.0)
             statorCurrentLimit(30.0)
+            brakeMode()
         }
 
         rollerMotor.configSim(DCMotor.getKrakenX44(1), 0.1)
@@ -44,7 +46,10 @@ object Intake: SubsystemBase("Intake") {
                 rollerSetpoint = 0.0
             }
             State.INTAKE -> {
-                rollerSetpoint = 0.5
+                rollerSetpoint = 1.0
+            }
+            State.HOLDING -> {
+                rollerSetpoint = 0.2
             }
             State.SPIT -> {
                 rollerSetpoint = -0.5
@@ -55,6 +60,7 @@ object Intake: SubsystemBase("Intake") {
     enum class State {
         OFF,
         INTAKE,
+        HOLDING,
         SPIT
     }
 }

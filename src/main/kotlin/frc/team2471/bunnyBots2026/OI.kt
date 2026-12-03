@@ -93,8 +93,9 @@ object OI: SubsystemBase("OI") {
 
         driverController.y().onTrue(Extendavator.zeroExtendavator())
 
-//        driverController.rightTrigger().whileTrue(score())
-//        driverController.leftTrigger(0.05).whileTrue(groundIntake())
+        driverController.rightTrigger().whileTrue(score())
+
+        driverController.leftTrigger(0.05).whileTrue(groundIntake())
 
 
 //        driverController.x().whileTrue(simpleLineUpAndAim())

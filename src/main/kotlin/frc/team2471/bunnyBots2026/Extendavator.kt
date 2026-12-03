@@ -132,6 +132,7 @@ object Extendavator: SubsystemBase("Extendavator") {
     val pivotError: Angle get() = pivotMotor.closedLoopError.valueAsDouble.rotations
 
     val totalErrorPose = Pose(heightError, extensionError, pivotError)
+    @get:AutoLogOutput(key = "Extendavator/atSetpoint")
     val atSetpoint: Boolean
         get() {
             val error = totalErrorPose.absoluteValue()

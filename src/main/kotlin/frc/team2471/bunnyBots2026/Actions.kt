@@ -98,11 +98,12 @@ fun groundIntake(): Command {
             val endingIntakePose = Pose.INTAKE_MAX
             val difference = endingIntakePose - startingIntakePose
             val intakePose = startingIntakePose + difference * OI.driverController.leftTriggerAxis.deadband(0.25)
+
             Extendavator.goToPose(intakePose)
             Intake.currentState = Intake.State.INTAKE
         }
     ).finallyRun {
-        Intake.currentState = Intake.State.OFF
+        Intake.currentState = Intake.State.HOLDING
         Extendavator.stow()
     }
 }
