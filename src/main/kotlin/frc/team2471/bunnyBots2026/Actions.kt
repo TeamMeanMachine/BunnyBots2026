@@ -103,7 +103,7 @@ fun groundIntake(): Command {
             Intake.currentState = Intake.State.INTAKE
         }
     ).finallyRun {
-        Intake.currentState = Intake.State.HOLDING
+        Intake.currentState = Intake.State.OFF
         Extendavator.stow()
     }
 }

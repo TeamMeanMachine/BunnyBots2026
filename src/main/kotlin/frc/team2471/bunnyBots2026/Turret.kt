@@ -1,6 +1,7 @@
 package frc.team2471.bunnyBots2026
 
 import com.ctre.phoenix6.controls.DutyCycleOut
+import com.ctre.phoenix6.controls.MotionMagicVoltage
 import com.ctre.phoenix6.controls.NeutralOut
 import com.ctre.phoenix6.controls.PositionVoltage
 import com.ctre.phoenix6.hardware.CANdi
@@ -20,6 +21,7 @@ import org.team2471.frc.lib.control.commands.sequenceCommand
 import org.team2471.frc.lib.control.commands.waitUntilCommand
 import org.team2471.frc.lib.hardware.ctre.addFollower
 import org.team2471.frc.lib.hardware.ctre.applyConfiguration
+import org.team2471.frc.lib.hardware.ctre.brakeMode
 import org.team2471.frc.lib.hardware.ctre.currentLimits
 import org.team2471.frc.lib.hardware.ctre.motionMagic
 import org.team2471.frc.lib.hardware.ctre.p
@@ -47,9 +49,10 @@ object Turret: SubsystemBase("Turret") {
     var robotCentricSetpoint = 0.0.degrees
         set(value) {
             field = value.unWrap(turretMotor.position.value)
-//            turretMotor.setControl(PositionVoltage(field))
+            turretMotor.setControl(MotionMagicVoltage(field))
         }
 
+    @get:AutoLogOutput(key = "Turret/robotCentricPosition")
     val robotCentricPosition get() = turretMotor.position.value
 
     fun goToFieldCentricAngle(angle: Angle) {
@@ -66,12 +69,17 @@ object Turret: SubsystemBase("Turret") {
             statorCurrentLimit(60.0)
 //            sensorToMechanismRatio(37.0)
             motionMagic(100.0, 15.0)
+
+            brakeMode()
         }
 
         turretMotor.configSim(DCMotor.getKrakenX60(2), 0.01)
     }
 
     override fun periodic() {
+        if (Robot.isDisabled) {
+            robotCentricSetpoint = robotCentricPosition
+        }
         Logger.recordOutput("Turret/turretPose", Pose2d(Drive.localizer.pose.translation, robotCentricSetpoint.asRotation2d + Drive.heading))
     }
 

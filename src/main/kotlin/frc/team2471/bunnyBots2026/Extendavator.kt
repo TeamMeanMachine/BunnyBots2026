@@ -113,6 +113,7 @@ object Extendavator: SubsystemBase("Extendavator") {
         pivotSetpoint = safeValue
     }
 
+    @get:AutoLogOutput(key = "Extendavator/disableExtendavator")
     var disableExtendavator = true
 
     @get:AutoLogOutput(key = "Extendavator/elevatorHeight")
@@ -206,7 +207,10 @@ object Extendavator: SubsystemBase("Extendavator") {
 
     override fun periodic() {
         if (Robot.isDisabled) {
-            pivotMotor.setPosition(pivotEncoder.position.value)
+
+            if ((pivotMotor.position.value - pivotEncoderPosition).absoluteValue() > 0.5.degrees) {
+                pivotMotor.setPosition(pivotEncoderPosition)
+            }
 
             goToPose(Pose.current)
         }

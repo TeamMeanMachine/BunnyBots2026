@@ -28,11 +28,24 @@ object Intake: SubsystemBase("Intake") {
     @get:AutoLogOutput(key = "Intake/currentState")
     var currentState = State.OFF
 
+    @get:AutoLogOutput(key = "Intake/hasPiece")
+    val hasPiece: Boolean get() = pieceDistance < 0.27
+
+    @get:AutoLogOutput(key = "Intake/pieceDistance")
+    val pieceDistance: Double get() = canRange.distance.valueAsDouble
+
     init {
         rollerMotor.applyConfiguration {
             currentLimits(1.0, 30.0, 1.0)
             statorCurrentLimit(30.0)
             brakeMode()
+        }
+
+        canRange.applyConfiguration {
+            this.FovParams.apply {
+                FOVRangeX = 7.0
+                FOVRangeY = 7.0
+            }
         }
 
         rollerMotor.configSim(DCMotor.getKrakenX44(1), 0.1)
@@ -43,13 +56,14 @@ object Intake: SubsystemBase("Intake") {
     fun defaultCmd(): Command = runCommand(this) {
         when (currentState) {
             State.OFF -> {
-                rollerSetpoint = 0.0
+                if (hasPiece) {
+                    rollerSetpoint = 0.2
+                } else {
+                    rollerSetpoint = 0.0
+                }
             }
             State.INTAKE -> {
                 rollerSetpoint = 1.0
-            }
-            State.HOLDING -> {
-                rollerSetpoint = 0.2
             }
             State.SPIT -> {
                 rollerSetpoint = -0.5
@@ -60,7 +74,6 @@ object Intake: SubsystemBase("Intake") {
     enum class State {
         OFF,
         INTAKE,
-        HOLDING,
         SPIT
     }
 }
