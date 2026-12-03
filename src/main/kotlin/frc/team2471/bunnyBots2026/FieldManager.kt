@@ -76,7 +76,7 @@ object FieldManager: SubsystemBase() {
         get() {
             return createComponentArray(
                 Turret.robotCentricSetpoint,
-                Extendavator.heightSetpoint,
+                Extendavator.elevatorSetpoint,
                 Extendavator.extensionSetpoint - Extendavator.MIN_EXTENSION_DIST,
                 Extendavator.pivotSetpoint
             )

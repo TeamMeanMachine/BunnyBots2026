@@ -1,6 +1,9 @@
 package frc.team2471.bunnyBots2026
 
+import com.ctre.phoenix6.controls.DutyCycleOut
 import com.ctre.phoenix6.controls.DynamicMotionMagicVoltage
+import com.ctre.phoenix6.controls.VoltageOut
+import com.ctre.phoenix6.hardware.CANcoder
 import com.ctre.phoenix6.hardware.TalonFXS
 import com.ctre.phoenix6.signals.GravityTypeValue
 import edu.wpi.first.math.system.plant.DCMotor
@@ -11,19 +14,28 @@ import edu.wpi.first.units.measure.Distance
 import edu.wpi.first.units.measure.LinearAcceleration
 import edu.wpi.first.units.measure.LinearVelocity
 import edu.wpi.first.units.measure.Time
+import edu.wpi.first.wpilibj.Timer
 import edu.wpi.first.wpilibj2.command.Command
 import edu.wpi.first.wpilibj2.command.SubsystemBase
 import org.littletonrobotics.junction.AutoLogOutput
+import org.team2471.frc.lib.control.commands.finallyRun
+import org.team2471.frc.lib.control.commands.onlyRunWhileFalse
+import org.team2471.frc.lib.control.commands.onlyRunWhileTrue
+import org.team2471.frc.lib.control.commands.parallelCommand
 import org.team2471.frc.lib.control.commands.runCommand
+import org.team2471.frc.lib.control.commands.runOnceCommand
+import org.team2471.frc.lib.control.commands.sequenceCommand
 import org.team2471.frc.lib.hardware.ctre.addFollower
 import org.team2471.frc.lib.hardware.ctre.applyConfiguration
 import org.team2471.frc.lib.hardware.ctre.currentLimits
 import org.team2471.frc.lib.hardware.ctre.g
+import org.team2471.frc.lib.hardware.ctre.inverted
 import org.team2471.frc.lib.hardware.ctre.motionMagic
 import org.team2471.frc.lib.hardware.ctre.p
 import org.team2471.frc.lib.hardware.ctre.sensorToMechanismRatio
 import org.team2471.frc.lib.hardware.loggedMotors.LoggedTalonFX
 import org.team2471.frc.lib.math.square
+import org.team2471.frc.lib.units.absoluteValue
 import org.team2471.frc.lib.units.asInches
 import org.team2471.frc.lib.units.asInchesPerSecond
 import org.team2471.frc.lib.units.asInchesPerSecondPerSecond
@@ -50,6 +62,7 @@ object Extendavator: SubsystemBase("Extendavator") {
 
     val elevatorEncoder = TalonFXS(Talons.ELEVATOR_ENCODER, CANivores.ELEVATOR_CAN)
     val extensionEncoder = TalonFXS(Talons.EXTENSION_ENCODER, CANivores.ELEVATOR_CAN)
+    val pivotEncoder = CANcoder(CANCoders.WRIST, CANivores.ELEVATOR_CAN)
 
     val MAX_ELEVATOR_VELOCITY = 1500.0.inchesPerSecond
     val MAX_EXTENSION_VELOCITY = 800.0.inchesPerSecond
@@ -60,37 +73,47 @@ object Extendavator: SubsystemBase("Extendavator") {
     val MAX_PIVOT_ACCELERATION = 40.0.rotationsPerSecondPerSecond
 
     @get:AutoLogOutput(key = "Extendavator/heightSetpoint")
-    var heightSetpoint = 0.0.feet
+    var elevatorSetpoint: Distance = elevatorHeight
         private set
 
     fun setHeight(value: Distance, velocity: LinearVelocity = MAX_ELEVATOR_VELOCITY, acceleration: LinearAcceleration = MAX_ELEVATOR_ACCELERATION) {
         val safeValue = value.coerceIn(0.0.inches, 59.25.inches)
-//        elevatorMotor.setControl(DynamicMotionMagicVoltage(safeValue.asInches, velocity.asInchesPerSecond, acceleration.asInchesPerSecondPerSecond))
-        heightSetpoint = safeValue
+        if (disableExtendavator) {
+            elevatorMotor.setControl(VoltageOut(0.0))
+        } else {
+            elevatorMotor.setControl(DynamicMotionMagicVoltage(safeValue.asInches, velocity.asInchesPerSecond, acceleration.asInchesPerSecondPerSecond))
+        }
+        elevatorSetpoint = safeValue
     }
 
     val MIN_EXTENSION_DIST = 22.0.inches
-    val MAX_EXTENSION_DIST = 3.5.feet
+    val MAX_EXTENSION_DIST = 36.1.inches
     @get:AutoLogOutput(key = "Extendavator/extensionSetpoint")
-    var extensionSetpoint = MIN_EXTENSION_DIST
+    var extensionSetpoint: Distance = extensionDistance
         private set
 
     fun setExtension(value: Distance, velocity: LinearVelocity = MAX_EXTENSION_VELOCITY, acceleration: LinearAcceleration = MAX_EXTENSION_ACCELERATION) {
         val safeValue = value.coerceIn(MIN_EXTENSION_DIST, MAX_EXTENSION_DIST)
-//        extensionMotor.setControl(DynamicMotionMagicVoltage(safeValue.asInches, velocity.asInchesPerSecond, acceleration.asInchesPerSecondPerSecond))
-//        println("set exension $safeValue")
+        if (disableExtendavator) {
+            extensionMotor.setControl(VoltageOut(0.0))
+        } else {
+            extensionMotor.setControl(DynamicMotionMagicVoltage(safeValue.asInches, velocity.asInchesPerSecond, acceleration.asInchesPerSecondPerSecond))
+        }
+//      println("set exension ${safeValue.asInches}")
         extensionSetpoint = safeValue
     }
 
-    @get:AutoLogOutput(key = "Extendavator/extensionSetpoint")
-    var pivotSetpoint = 0.0.degrees
+    @get:AutoLogOutput(key = "Extendavator/pivotSetpoint")
+    var pivotSetpoint = pivotAngle
         private set
 
     fun setPivot(value: Angle, velocity: AngularVelocity = MAX_PIVOT_VELOCITY, acceleration: AngularAcceleration = MAX_PIVOT_ACCELERATION) {
-        val safeValue = value.coerceIn(-90.0.degrees, 0.0.degrees)
-//        pivotMotor.setControl(DynamicMotionMagicVoltage(safeValue, velocity, acceleration))
+        val safeValue = value.coerceIn(0.0.degrees, 129.0.degrees)
+        pivotMotor.setControl(DynamicMotionMagicVoltage(safeValue, velocity, acceleration))
         pivotSetpoint = safeValue
     }
+
+    var disableExtendavator = true
 
     @get:AutoLogOutput(key = "Extendavator/elevatorHeight")
     val elevatorHeight: Distance get() = elevatorMotor.position.valueAsDouble.inches
@@ -98,6 +121,11 @@ object Extendavator: SubsystemBase("Extendavator") {
     val extensionDistance: Distance get() = extensionMotor.position.valueAsDouble.inches
     @get:AutoLogOutput(key = "Extendavator/pivotAngle")
     val pivotAngle: Angle get() = pivotMotor.position.value
+
+    @get:AutoLogOutput(key = "Extendavator/pivotEncoderPosition")
+    val pivotEncoderPosition: Angle get() = pivotEncoder.position.value
+    @get:AutoLogOutput(key = "Extendavator/pivotEncoderAbsolutePosition")
+    val pivotEncoderAbsolutePosition: Angle get() = pivotEncoder.absolutePosition.value
 
     val heightError: Distance get() = elevatorMotor.closedLoopError.valueAsDouble.inches
     val extensionError: Distance get() = extensionMotor.closedLoopError.valueAsDouble.inches
@@ -131,11 +159,11 @@ object Extendavator: SubsystemBase("Extendavator") {
     val pivotAcceleration: AngularAcceleration get() = pivotMotor.acceleration.valueAsDouble.rotationsPerSecondPerSecond
 
     init {
-        zeroExtension()
 
         elevatorMotor.applyConfiguration {
             currentLimits(30.0, 40.0, 1.0)
-            sensorToMechanismRatio(1.0/5.33)
+            inverted(true)
+            sensorToMechanismRatio(0.954418)
             motionMagic(MAX_ELEVATOR_VELOCITY.asInchesPerSecond, MAX_ELEVATOR_ACCELERATION.asInchesPerSecondPerSecond)
 
             p(1.0)
@@ -169,6 +197,18 @@ object Extendavator: SubsystemBase("Extendavator") {
         }
 
         pivotMotor.configSim(DCMotor.getKrakenX44(1), 0.00000000000001)
+
+        elevatorMotor.setPosition(0.0)
+        zeroExtension()
+        pivotMotor.setPosition(pivotEncoder.absolutePosition.value)
+    }
+
+    override fun periodic() {
+        if (Robot.isDisabled) {
+            pivotMotor.setPosition(pivotEncoder.position.value)
+
+            goToPose(Pose.current)
+        }
     }
 
     fun stow() = goToPose(Pose.DRIVE)
@@ -237,6 +277,39 @@ object Extendavator: SubsystemBase("Extendavator") {
             goToPoseWithTime(pose, time)
         }
     }
+
+    val timer = Timer()
+    fun zeroExtendavator() = sequenceCommand(
+        runOnceCommand(Extendavator) {
+            disableExtendavator = true
+            setPivot(120.0.degrees)
+            timer.restart()
+            println("Homing Extendavator")
+        },
+        parallelCommand(
+            runCommand {
+                elevatorMotor.setControl(DutyCycleOut(-0.05))
+            }.onlyRunWhileFalse {elevatorVelocity.absoluteValue() < 0.1.inchesPerSecond && timer.get() > 1.0}.finallyRun {
+                elevatorMotor.setPosition(0.0)
+                elevatorMotor.setControl(DutyCycleOut(0.0))
+                println("Elevator Homing Finished")
+            },
+            runCommand {
+                extensionMotor.setControl(DutyCycleOut(-0.05))
+            }.onlyRunWhileFalse {extensionVelocity.absoluteValue() < 0.1.inchesPerSecond && timer.get() > 1.0}.finallyRun {
+                extensionMotor.setPosition(MIN_EXTENSION_DIST.asInches)
+                extensionMotor.setControl(DutyCycleOut(0.0))
+                println("Extension Homing Finished")
+            }
+        ).apply { addRequirements(Extendavator) }.finallyRun{
+            disableExtendavator = false
+            println("Extendavator Homing finished")
+        }
+    )
+
+
+
+
 
 
 

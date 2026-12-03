@@ -15,7 +15,7 @@ import org.team2471.frc.lib.hardware.loggedMotors.LoggedTalonFX
 object Intake: SubsystemBase("Intake") {
 
     val rollerMotor = LoggedTalonFX(Talons.INTAKE_ROLLER, CANivores.ELEVATOR_CAN)
-    val canRange = CANrange(CANSensors.INTAKE_CANRANGE)
+    val canRange = CANrange(CANSensors.INTAKE_CANRANGE, CANivores.ELEVATOR_CAN)
 
     @get:AutoLogOutput(key = "Intake/rollerSetpoint")
     var rollerSetpoint = 0.0
