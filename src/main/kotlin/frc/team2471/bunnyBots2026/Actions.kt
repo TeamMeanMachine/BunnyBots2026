@@ -43,11 +43,12 @@ fun aim(targetSupplier: () -> FieldManager.Tower = { FieldManager.closestTower }
 
 fun lineUp(targetSupplier: () -> FieldManager.Tower = { FieldManager.closestTower }): Command {
     fun getLineUpHeading(): Rotation2d {
-        val towerTranslation = targetSupplier().pose
-        val currentTranslation = Drive.localizer.pose.translation
-        val angleToTower = currentTranslation.angleTo(towerTranslation).asRotation2d
-        val headingError = (angleToTower - Drive.heading).rotations
-        return angleToTower - (round(headingError * 4.0) / 4.0).rotations.asRotation2d
+        return Drive.heading
+//        val towerTranslation = targetSupplier().pose
+//        val currentTranslation = Drive.localizer.pose.translation
+//        val angleToTower = currentTranslation.angleTo(towerTranslation).asRotation2d
+//        val headingError = (angleToTower - Drive.heading).rotations
+//        return angleToTower - (round(headingError * 4.0) / 4.0).rotations.asRotation2d
     }
 
     return parallelCommand(
