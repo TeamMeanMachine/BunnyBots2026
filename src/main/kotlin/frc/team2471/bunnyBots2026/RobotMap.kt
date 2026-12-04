@@ -11,7 +11,7 @@ object AnalogSensors {
 }
 
 object DigitalSensors {
-    const val TURRET_ZERO_SWITCH = 0
+//    const val TURRET_ZERO_SWITCH = 0
 }
 
 object Talons {
@@ -34,8 +34,8 @@ object Talons {
     const val EXTENSION = 26
     const val TURRET = 11
 
-    const val ELEVATOR_ENCODER = 15
-    const val EXTENSION_ENCODER = 4
+    const val ELEVATOR_ENCODER = 4
+    const val EXTENSION_ENCODER = 15
 }
 
 object CANCoders {

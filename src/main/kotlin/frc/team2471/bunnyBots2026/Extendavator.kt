@@ -20,7 +20,6 @@ import edu.wpi.first.wpilibj2.command.SubsystemBase
 import org.littletonrobotics.junction.AutoLogOutput
 import org.team2471.frc.lib.control.commands.finallyRun
 import org.team2471.frc.lib.control.commands.onlyRunWhileFalse
-import org.team2471.frc.lib.control.commands.onlyRunWhileTrue
 import org.team2471.frc.lib.control.commands.parallelCommand
 import org.team2471.frc.lib.control.commands.runCommand
 import org.team2471.frc.lib.control.commands.runOnceCommand
@@ -43,7 +42,6 @@ import org.team2471.frc.lib.units.asRotations
 import org.team2471.frc.lib.units.asRotationsPerSecond
 import org.team2471.frc.lib.units.asRotationsPerSecondPerSecond
 import org.team2471.frc.lib.units.degrees
-import org.team2471.frc.lib.units.feet
 import org.team2471.frc.lib.units.inches
 import org.team2471.frc.lib.units.inchesPerSecond
 import org.team2471.frc.lib.units.inchesPerSecondPerSecond
@@ -72,6 +70,31 @@ object Extendavator: SubsystemBase("Extendavator") {
     val MAX_EXTENSION_ACCELERATION = 800.0.inchesPerSecondPerSecond
     val MAX_PIVOT_ACCELERATION = 40.0.rotationsPerSecondPerSecond
 
+    val MIN_EXTENSION_DIST = 22.0.inches
+    val MAX_EXTENSION_DIST = 36.1.inches
+
+    val MIN_ELEVATOR_HEIGHT = 0.0.inches
+    val MAX_ELEVATOR_HEIGHT = 62.11.inches // not actually max, off by ~3.03ish inches
+
+
+    @get:AutoLogOutput(key = "Extendavator/elevatorEncoderValue")
+    val elevatorEncoderValue: Distance get() {
+        val VOLTAGE_AT_MIN = 0.376
+        val VOLTAGE_RANGE = 3.234 - 0.376
+        val distanceRange = MAX_ELEVATOR_HEIGHT - MIN_ELEVATOR_HEIGHT
+        val encoderVoltage = elevatorEncoder.analogVoltage.valueAsDouble
+        return distanceRange * ((encoderVoltage - VOLTAGE_AT_MIN) / VOLTAGE_RANGE) + MIN_ELEVATOR_HEIGHT
+    }
+
+    @get:AutoLogOutput(key = "Extendavator/extensionEncoderValue")
+    val extensionEncoderValue: Distance get() {
+        val VOLTAGE_AT_MIN = 2.07
+        val VOLTAGE_RANGE = 0.511 - 2.07
+        val distanceRange = MAX_EXTENSION_DIST - MIN_EXTENSION_DIST
+        val encoderVoltage = extensionEncoder.analogVoltage.valueAsDouble
+        return distanceRange * ((encoderVoltage - VOLTAGE_AT_MIN) / VOLTAGE_RANGE) + MIN_EXTENSION_DIST
+    }
+
     @get:AutoLogOutput(key = "Extendavator/heightSetpoint")
     var elevatorSetpoint: Distance = elevatorHeight
         private set
@@ -86,8 +109,6 @@ object Extendavator: SubsystemBase("Extendavator") {
         elevatorSetpoint = safeValue
     }
 
-    val MIN_EXTENSION_DIST = 22.0.inches
-    val MAX_EXTENSION_DIST = 36.1.inches
     @get:AutoLogOutput(key = "Extendavator/extensionSetpoint")
     var extensionSetpoint: Distance = extensionDistance
         private set
@@ -114,7 +135,7 @@ object Extendavator: SubsystemBase("Extendavator") {
     }
 
     @get:AutoLogOutput(key = "Extendavator/disableExtendavator")
-    var disableExtendavator = true
+    var disableExtendavator = false
 
     @get:AutoLogOutput(key = "Extendavator/elevatorHeight")
     val elevatorHeight: Distance get() = elevatorMotor.position.valueAsDouble.inches
@@ -200,9 +221,9 @@ object Extendavator: SubsystemBase("Extendavator") {
 
         pivotMotor.configSim(DCMotor.getKrakenX44(1), 0.00000000000001)
 
-        elevatorMotor.setPosition(0.0)
-        zeroExtension()
-        pivotMotor.setPosition(pivotEncoder.absolutePosition.value)
+//        elevatorMotor.setPosition(0.0)
+//        zeroExtension()
+        zeroToEncoders()
     }
 
     override fun periodic() {
@@ -314,7 +335,11 @@ object Extendavator: SubsystemBase("Extendavator") {
 
 
 
-
+    fun zeroToEncoders() {
+        extensionMotor.setPosition(extensionEncoderValue.asInches)
+        elevatorMotor.setPosition(elevatorEncoderValue.asInches)
+        pivotMotor.setPosition(pivotEncoder.absolutePosition.value)
+    }
 
 
 

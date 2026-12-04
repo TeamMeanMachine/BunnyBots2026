@@ -99,10 +99,6 @@ object OI: SubsystemBase("OI") {
 
 
 //        driverController.x().whileTrue(simpleLineUpAndAim())
-//        driverController.b().whileTrue(Turret.pointTowardDriveTranslation())
-//        driverController.y().onTrue(Turret.zero())
-//        driverController.x().whileTrue(Drive.joystickDriveAlongLineSegment(Translation2d(0.0, 0.0), Translation2d(2.0, 10.0)))
-
 
         driverController.povUp().onTrue(runOnceCommand { FieldManager.closestTower.stackSize += 2; println("Move stack up. ${FieldManager.closestTower.stackSize}") })
         driverController.povDown().onTrue(runOnceCommand { FieldManager.closestTower.stackSize -= 2; println("Move stack down. ${FieldManager.closestTower.stackSize}") })
