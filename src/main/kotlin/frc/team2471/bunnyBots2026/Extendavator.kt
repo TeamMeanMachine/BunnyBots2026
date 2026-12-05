@@ -7,6 +7,7 @@ import com.ctre.phoenix6.hardware.CANcoder
 import com.ctre.phoenix6.hardware.TalonFXS
 import com.ctre.phoenix6.signals.GravityTypeValue
 import edu.wpi.first.math.system.plant.DCMotor
+import edu.wpi.first.networktables.NetworkTableInstance
 import edu.wpi.first.units.measure.Angle
 import edu.wpi.first.units.measure.AngularAcceleration
 import edu.wpi.first.units.measure.AngularVelocity
@@ -49,11 +50,17 @@ import org.team2471.frc.lib.units.rotations
 import org.team2471.frc.lib.units.rotationsPerSecond
 import org.team2471.frc.lib.units.rotationsPerSecondPerSecond
 import org.team2471.frc.lib.units.asSeconds
+import org.team2471.frc.lib.units.cos
 import org.team2471.frc.lib.units.seconds
+import org.team2471.frc.lib.units.sin
 import kotlin.math.absoluteValue
 import kotlin.math.sqrt
 
 object Extendavator: SubsystemBase("Extendavator") {
+    val table = NetworkTableInstance.getDefault().getTable("Extendavator")
+
+    val pivotAccelerationFFEntry = table.getEntry("pivotAccelerationFF")
+
     val elevatorMotor = LoggedTalonFX(Talons.ELEVATOR_0, CANivores.ELEVATOR_CAN)
     val extensionMotor = LoggedTalonFX(Talons.EXTENSION, CANivores.ELEVATOR_CAN)
     val pivotMotor = LoggedTalonFX(Talons.WRIST, CANivores.ELEVATOR_CAN)
@@ -130,9 +137,12 @@ object Extendavator: SubsystemBase("Extendavator") {
 
     fun setPivot(value: Angle, velocity: AngularVelocity = MAX_PIVOT_VELOCITY, acceleration: AngularAcceleration = MAX_PIVOT_ACCELERATION) {
         val safeValue = value.coerceIn(0.0.degrees, 129.0.degrees)
-        pivotMotor.setControl(DynamicMotionMagicVoltage(safeValue, velocity, acceleration))
+        val ff = pivotAccelFFFactor * (extensionAcceleration.asInchesPerSecondPerSecond * -sin(pivotAngle) + elevatorAcceleration.asInchesPerSecondPerSecond * cos(pivotAngle))
+        pivotMotor.setControl(DynamicMotionMagicVoltage(safeValue, velocity, acceleration).withFeedForward(ff))
         pivotSetpoint = safeValue
     }
+
+    val pivotAccelFFFactor get() = pivotAccelerationFFEntry.getDouble(0.0)
 
     @get:AutoLogOutput(key = "Extendavator/disableExtendavator")
     var disableExtendavator = false
@@ -172,16 +182,20 @@ object Extendavator: SubsystemBase("Extendavator") {
     @get:AutoLogOutput(key = "Extendavator/extensionVelocity")
     val extensionVelocity: LinearVelocity get() = extensionMotor.velocity.valueAsDouble.inchesPerSecond
     @get:AutoLogOutput(key = "Extendavator/pivotVelocity")
-    val pivotVelocity: AngularVelocity get() = pivotMotor.velocity.valueAsDouble.rotationsPerSecond
+    val pivotVelocity: AngularVelocity get() = pivotMotor.velocity.value
 
     @get:AutoLogOutput(key = "Extendavator/elevatorAcceleration")
     val elevatorAcceleration: LinearAcceleration get() = elevatorMotor.acceleration.valueAsDouble.inchesPerSecondPerSecond
     @get:AutoLogOutput(key = "Extendavator/extensionAcceleration")
     val extensionAcceleration: LinearAcceleration get() = extensionMotor.acceleration.valueAsDouble.inchesPerSecondPerSecond
     @get:AutoLogOutput(key = "Extendavator/pivotAcceleration")
-    val pivotAcceleration: AngularAcceleration get() = pivotMotor.acceleration.valueAsDouble.rotationsPerSecondPerSecond
+    val pivotAcceleration: AngularAcceleration get() = pivotMotor.acceleration.value
 
     init {
+        if (!pivotAccelerationFFEntry.exists()) {
+            pivotAccelerationFFEntry.setDouble(pivotAccelFFFactor)
+            pivotAccelerationFFEntry.setPersistent()
+        }
 
         elevatorMotor.applyConfiguration {
             currentLimits(30.0, 40.0, 1.0)

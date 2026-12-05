@@ -93,7 +93,13 @@ fun score(towerSupplier: () -> FieldManager.Tower = { FieldManager.closestTower 
 
 fun groundIntake(): Command {
     return sequenceCommand(
-        Extendavator.animateToPoseCmd(Pose.DRIVE),
+        parallelCommand(
+            Extendavator.animateToPoseCmd(Pose.INTAKE_MIN),
+            runOnceCommand {
+                println("Ground Intake")
+                Intake.currentState = Intake.State.INTAKE
+            }
+        ),
         runCommand(Extendavator) {
             val startingIntakePose = Pose.INTAKE_MIN
             val endingIntakePose = Pose.INTAKE_MAX
