@@ -93,6 +93,7 @@ object Extendavator: SubsystemBase("Extendavator") {
         return distanceRange * ((encoderVoltage - VOLTAGE_AT_MIN) / VOLTAGE_RANGE) + MIN_ELEVATOR_HEIGHT
     }
 
+    // TODO: make match motor encoder, gear ratio is off
     @get:AutoLogOutput(key = "Extendavator/extensionEncoderValue")
     val extensionEncoderValue: Distance get() {
         val VOLTAGE_AT_MIN = 2.07
@@ -121,7 +122,10 @@ object Extendavator: SubsystemBase("Extendavator") {
         private set
 
     fun setExtension(value: Distance, velocity: LinearVelocity = MAX_EXTENSION_VELOCITY, acceleration: LinearAcceleration = MAX_EXTENSION_ACCELERATION) {
-        val safeValue = value.coerceIn(MIN_EXTENSION_DIST, MAX_EXTENSION_DIST)
+        val safeValue = (
+            if (Turret.error < 15.0.degrees && Turret.fieldCentricVelocity < 0.25.rotationsPerSecond) value else MIN_EXTENSION_DIST
+        ).coerceIn(MIN_EXTENSION_DIST, MAX_EXTENSION_DIST)
+
         if (disableExtendavator) {
             extensionMotor.setControl(VoltageOut(0.0))
         } else {
@@ -190,6 +194,10 @@ object Extendavator: SubsystemBase("Extendavator") {
     val extensionAcceleration: LinearAcceleration get() = extensionMotor.acceleration.valueAsDouble.inchesPerSecondPerSecond
     @get:AutoLogOutput(key = "Extendavator/pivotAcceleration")
     val pivotAcceleration: AngularAcceleration get() = pivotMotor.acceleration.value
+
+
+    val elevatorUp: Boolean get() = elevatorHeight > 16.0.inches
+
 
     init {
         if (!pivotAccelerationFFEntry.exists()) {

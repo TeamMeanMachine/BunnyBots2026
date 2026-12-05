@@ -12,6 +12,10 @@ import org.team2471.frc.lib.control.commands.runOnceCommand
 import org.team2471.frc.lib.control.commands.toCommand
 import org.team2471.frc.lib.math.deadband
 import org.team2471.frc.lib.math.normalize
+import org.team2471.frc.lib.units.asInches
+import org.team2471.frc.lib.units.asMeters
+import org.team2471.frc.lib.units.feet
+import org.team2471.frc.lib.units.inches
 
 object OI: SubsystemBase("OI") {
     private val table = NetworkTableInstance.getDefault().getTable("OI")
@@ -86,7 +90,7 @@ object OI: SubsystemBase("OI") {
 
         // Default command, normal field-relative drive
         Drive.defaultCommand = Drive.joystickPercentageDrive()
-
+        Turret.defaultCommand = Turret.pointTowardDriveTranslation()
 
         driverController.a().onTrue(runOnceCommand(Extendavator) { Extendavator.stow() })
         driverController.b().onTrue(runOnceCommand(Extendavator) { Extendavator.goToPose(Pose.SCORE_BASE) })
@@ -114,7 +118,7 @@ object OI: SubsystemBase("OI") {
 
         // Reset Odometry Position
         driverController.start().onTrue( {
-            Drive.pose = Pose2d(Translation2d(3.0, 3.0), Drive.heading)
+            Drive.pose = Pose2d(Translation2d(16.0.inches.asMeters, 27.0.feet.asMeters), Drive.heading)
         }.toCommand(Drive).ignoringDisable(true))
 
     }
