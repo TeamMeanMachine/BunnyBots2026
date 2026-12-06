@@ -6,6 +6,7 @@ import com.ctre.phoenix6.hardware.CANdi
 import com.ctre.phoenix6.signals.StaticFeedforwardSignValue
 import edu.wpi.first.math.geometry.Pose2d
 import edu.wpi.first.math.system.plant.DCMotor
+import edu.wpi.first.networktables.NetworkTableInstance
 import edu.wpi.first.units.measure.Angle
 import edu.wpi.first.wpilibj2.command.Command
 import edu.wpi.first.wpilibj2.command.SubsystemBase
@@ -36,6 +37,8 @@ object Turret: SubsystemBase("Turret") {
     val turretCandi = CANdi(CANSensors.TURRET_CANDI)
 
     val LAMPREY_OFFSET = 0.9715.rotations
+
+    val turretAngle = turretMotor.position.valueAsDouble.rotations
 
     @get:AutoLogOutput(key = "Turret/lampreyAngle")
     val lampreyAngle: Angle get() = turretCandi.pwM1Position.value - LAMPREY_OFFSET
@@ -92,6 +95,19 @@ object Turret: SubsystemBase("Turret") {
             robotCentricSetpoint = robotCentricPosition
         }
         Logger.recordOutput("Turret/turretPose", Pose2d(Drive.localizer.pose.translation, fieldCentricPosition))
+    }
+
+    fun pointTowardsLimelightTarget(): Command = run {
+        val hasTarget = NetworkTableInstance.getDefault().getTable("limelight-intake").getEntry("tv").getBoolean(false)
+        if (hasTarget) {
+            println("Has target")
+            val tx = NetworkTableInstance.getDefault().getTable("limelight-intake").getEntry("tx").getDouble(0.0)
+            goToFieldCentricAngle(Drive.heading.measure + Turret.turretAngle - tx.degrees)
+        }
+        else {
+            println("No target")
+            pointTowardDriveTranslation()
+        }
     }
 
     fun pointTowardDriveTranslation(): Command = run {

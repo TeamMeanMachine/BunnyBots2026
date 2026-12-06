@@ -90,7 +90,7 @@ object OI: SubsystemBase("OI") {
 
         // Default command, normal field-relative drive
         Drive.defaultCommand = Drive.joystickPercentageDrive()
-        Turret.defaultCommand = Turret.pointTowardDriveTranslation()
+        Turret.defaultCommand = Turret.pointTowardsLimelightTarget()
 
         driverController.a().onTrue(runOnceCommand(Extendavator) { Extendavator.stow() })
         driverController.b().onTrue(runOnceCommand(Extendavator) { Extendavator.goToPose(Pose.SCORE_BASE) })

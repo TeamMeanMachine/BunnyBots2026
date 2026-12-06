@@ -82,15 +82,19 @@ object Extendavator: SubsystemBase("Extendavator") {
 
     val MIN_ELEVATOR_HEIGHT = 0.0.inches
     val MAX_ELEVATOR_HEIGHT = 62.11.inches // not actually max, off by ~3.03ish inches
+    val ELEVATOR_RANGE = MAX_ELEVATOR_HEIGHT - MIN_ELEVATOR_HEIGHT
+
+    val VOLTAGE_AT_MIN = 0.01
+    val VOLTAGE_AT_MAX = 3.288
+    val VOLTAGE_RANGE = VOLTAGE_AT_MAX - VOLTAGE_AT_MIN
+
+    @get:AutoLogOutput(key = "Extendavator/rawEncoderVoltage")
+    val rawEncoderVoltage get() = elevatorEncoder.analogVoltage.valueAsDouble
 
 
     @get:AutoLogOutput(key = "Extendavator/elevatorEncoderValue")
     val elevatorEncoderValue: Distance get() {
-        val VOLTAGE_AT_MIN = 0.376
-        val VOLTAGE_RANGE = 3.234 - 0.376
-        val distanceRange = MAX_ELEVATOR_HEIGHT - MIN_ELEVATOR_HEIGHT
-        val encoderVoltage = elevatorEncoder.analogVoltage.valueAsDouble
-        return distanceRange * ((encoderVoltage - VOLTAGE_AT_MIN) / VOLTAGE_RANGE) + MIN_ELEVATOR_HEIGHT
+        return ELEVATOR_RANGE * ((rawEncoderVoltage - VOLTAGE_AT_MIN) / VOLTAGE_RANGE) + MIN_ELEVATOR_HEIGHT
     }
 
     // TODO: make match motor encoder, gear ratio is off
@@ -163,11 +167,14 @@ object Extendavator: SubsystemBase("Extendavator") {
     @get:AutoLogOutput(key = "Extendavator/pivotEncoderAbsolutePosition")
     val pivotEncoderAbsolutePosition: Angle get() = pivotEncoder.absolutePosition.value
 
-    val heightError: Distance get() = elevatorMotor.closedLoopError.valueAsDouble.inches
+    @get:AutoLogOutput(key = "Extendavator/elevatorError")
+    val elevatorError: Distance get() = elevatorMotor.closedLoopError.valueAsDouble.inches
+    @get:AutoLogOutput(key = "Extendavator/extensionError")
     val extensionError: Distance get() = extensionMotor.closedLoopError.valueAsDouble.inches
+    @get:AutoLogOutput(key = "Extendavator/pivotError")
     val pivotError: Angle get() = pivotMotor.closedLoopError.valueAsDouble.rotations
 
-    val totalErrorPose = Pose(heightError, extensionError, pivotError)
+    val totalErrorPose = Pose(elevatorError, extensionError, pivotError)
     @get:AutoLogOutput(key = "Extendavator/atSetpoint")
     val atSetpoint: Boolean
         get() {
