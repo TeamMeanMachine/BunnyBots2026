@@ -1,12 +1,10 @@
 package frc.team2471.bunnyBots2026
 
 import com.ctre.phoenix6.controls.DynamicMotionMagicVoltage
-import com.ctre.phoenix6.controls.MotionMagicVoltage
 import com.ctre.phoenix6.hardware.CANdi
 import com.ctre.phoenix6.signals.StaticFeedforwardSignValue
 import edu.wpi.first.math.geometry.Pose2d
 import edu.wpi.first.math.system.plant.DCMotor
-import edu.wpi.first.networktables.NetworkTableInstance
 import edu.wpi.first.units.measure.Angle
 import edu.wpi.first.wpilibj2.command.Command
 import edu.wpi.first.wpilibj2.command.SubsystemBase
@@ -47,7 +45,7 @@ object Turret: SubsystemBase("Turret") {
     const val NORMAL_MOTION_MAGIC_VEL = 100.0
     const val NORMAL_MOTION_MAGIC_ACC = 15.0
     const val SLOW_MOTION_MAGIC_VEL = 5.0
-    const val SLOW_MOTION_MAGIC_ACC = 0.5
+    const val SLOW_MOTION_MAGIC_ACC = 1.0
 
     val motionMagicVel get() = if (Extendavator.elevatorUp) SLOW_MOTION_MAGIC_VEL else NORMAL_MOTION_MAGIC_VEL
     val motionMagicAcc get() = if (Extendavator.elevatorUp) SLOW_MOTION_MAGIC_ACC else NORMAL_MOTION_MAGIC_ACC
@@ -62,7 +60,7 @@ object Turret: SubsystemBase("Turret") {
     @get:AutoLogOutput(key = "Turret/robotCentricPosition")
     val robotCentricPosition get() = turretMotor.position.value
 
-    val fieldCentricPosition get() = robotCentricSetpoint.asRotation2d + Drive.heading
+    val fieldCentricPosition get() = robotCentricPosition.asRotation2d + Drive.heading
     val fieldCentricVelocity get() = turretMotor.velocity.value + Drive.gyroYawRate
 
     val error get() = turretMotor.closedLoopError.value.rotations
@@ -98,19 +96,21 @@ object Turret: SubsystemBase("Turret") {
     }
 
     fun pointTowardsLimelightTarget(): Command = run {
-        val hasTarget = NetworkTableInstance.getDefault().getTable("limelight-intake").getEntry("tv").getBoolean(false)
-        if (hasTarget) {
+        if (Vision.seesCone) {
             println("Has target")
-            val tx = NetworkTableInstance.getDefault().getTable("limelight-intake").getEntry("tx").getDouble(0.0)
-            goToFieldCentricAngle(Drive.heading.measure + Turret.turretAngle - tx.degrees)
+            Vision.setPipelineStereo()
+
+            goToFieldCentricAngle(fieldCentricPosition.measure - Vision.averageYawToTarget)
         }
         else {
             println("No target")
+            Vision.setPipelineBoth()
+
             pointTowardDriveTranslation()
         }
     }
 
-    fun pointTowardDriveTranslation(): Command = run {
+    fun pointTowardDriveTranslation() {
         val joystickTranslation = Drive.getChassisSpeedsFromJoystick().translation
         if (joystickTranslation.norm > 0.05) {
             goToFieldCentricAngle(joystickTranslation.angle.measure)
