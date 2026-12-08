@@ -10,6 +10,7 @@ import edu.wpi.first.wpilibj2.command.Command
 import edu.wpi.first.wpilibj2.command.SubsystemBase
 import org.littletonrobotics.junction.AutoLogOutput
 import org.littletonrobotics.junction.Logger
+import org.team2471.frc.lib.control.commands.finallyRun
 import org.team2471.frc.lib.hardware.ctre.applyConfiguration
 import org.team2471.frc.lib.hardware.ctre.brakeMode
 import org.team2471.frc.lib.hardware.ctre.currentLimits
@@ -98,17 +99,17 @@ object Turret: SubsystemBase("Turret") {
     fun pointTowardsLimelightTarget(): Command = run {
         if (Vision.seesCone) {
             println("Has target")
-            Vision.setPipelineStereo()
+            Vision.setPipelinesStereo()
 
             goToFieldCentricAngle(fieldCentricPosition.measure - Vision.averageYawToTarget)
         }
         else {
             println("No target")
-            Vision.setPipelineBoth()
+            Vision.setPipelinesRedBlue()
 
             pointTowardDriveTranslation()
         }
-    }
+    }.finallyRun { Vision.setPipelinesRedBlue() }
 
     fun pointTowardDriveTranslation() {
         val joystickTranslation = Drive.getChassisSpeedsFromJoystick().translation
