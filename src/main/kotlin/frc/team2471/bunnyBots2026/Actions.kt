@@ -5,19 +5,16 @@ import edu.wpi.first.math.geometry.Rotation2d
 import edu.wpi.first.wpilibj2.command.Command
 import org.team2471.frc.lib.control.commands.beforeWaitUntil
 import org.team2471.frc.lib.control.commands.finallyRun
+import org.team2471.frc.lib.control.commands.onlyRunWhileFalse
 import org.team2471.frc.lib.control.commands.parallelCommand
 import org.team2471.frc.lib.control.commands.runCommand
 import org.team2471.frc.lib.control.commands.runOnceCommand
 import org.team2471.frc.lib.control.commands.sequenceCommand
 import org.team2471.frc.lib.control.commands.waitUntilCommand
 import org.team2471.frc.lib.math.deadband
-import org.team2471.frc.lib.units.asRotation2d
 import org.team2471.frc.lib.units.feet
 import org.team2471.frc.lib.units.inches
 import org.team2471.frc.lib.units.meters
-import org.team2471.frc.lib.units.rotations
-import org.team2471.frc.lib.util.angleTo
-import kotlin.math.round
 
 
 fun aim(targetSupplier: () -> FieldManager.Tower = { FieldManager.closestTower }): Command {
@@ -82,13 +79,25 @@ fun simpleLineUpAndAim(towerSupplier: () -> FieldManager.Tower = { FieldManager.
 }
 
 fun score(towerSupplier: () -> FieldManager.Tower = { FieldManager.closestTower }): Command {
-    return runCommand {
-        Intake.currentState = Intake.State.SPIT
-    }.finallyRun {
-        Intake.currentState = Intake.State.OFF
-        towerSupplier().stackSize++
-        Extendavator.stow()
-    }
+    var startingSetpoint = Extendavator.poseSetpoint
+    return sequenceCommand(
+        runOnceCommand {
+            startingSetpoint = Extendavator.poseSetpoint
+            Intake.currentState = Intake.State.FORCEOFF
+        },
+        parallelCommand(
+            runCommand {
+                Intake.currentState = Intake.State.SPIT
+            },
+            Extendavator.animateToPoseCmd(Pose(startingSetpoint.elevatorHeight + 4.0.inches, startingSetpoint.extensionDistance, startingSetpoint.pivotAngle)),
+        ).onlyRunWhileFalse { OI.driveRightTrigger < 0.5 },
+        Extendavator.animateToPoseCmd(Pose(Pose.current.elevatorHeight, Extendavator.MIN_EXTENSION_DIST, Pose.current.pivotAngle)),
+        runOnceCommand {
+            Intake.currentState = Intake.State.OFF
+            towerSupplier().stackSize++
+            Extendavator.stow()
+        }
+    )
 }
 
 fun groundIntake(): Command {
@@ -112,5 +121,5 @@ fun groundIntake(): Command {
     ).finallyRun {
         Intake.currentState = Intake.State.OFF
         Extendavator.stow()
-    }
+    }.onlyRunWhileFalse { Intake.hasPiece }
 }

@@ -21,7 +21,7 @@ data class Pose(val elevatorHeight: Distance, val extensionDistance: Distance, v
 
 
         val DRIVE = Pose(0.0.inches, Extendavator.MIN_EXTENSION_DIST, 120.0.degrees)
-        val INTAKE_MIN = Pose(6.0.inches, 23.0.inches, 31.0.degrees)
+        val INTAKE_MIN = Pose(6.0.inches, 26.0.inches, 31.0.degrees)
         val INTAKE_MAX = Pose(6.0.inches, Extendavator.MAX_EXTENSION_DIST, 31.0.degrees)
         val SCORE_BASE = Pose(3.0.feet, Extendavator.MAX_EXTENSION_DIST, 20.0.degrees)
 

@@ -34,10 +34,18 @@ object Intake: SubsystemBase("Intake") {
     @get:AutoLogOutput(key = "Intake/pieceDistance")
     val pieceDistance: Double get() = canRange.distance.valueAsDouble
 
+    @get:AutoLogOutput(key = "Intake/motorCurrent")
+    val motorCurrent: Double get() = rollerMotor.supplyCurrent.valueAsDouble
+    @get:AutoLogOutput(key = "Intake/motorTemp")
+    val motorTemp get() = rollerMotor.deviceTemp.valueAsDouble
+
+    @get:AutoLogOutput(key = "Intake/fault_DeviceTemp")
+    val fault_DeviceTemp: Boolean get() = rollerMotor.fault_DeviceTemp.value
+
     init {
         rollerMotor.applyConfiguration {
-            currentLimits(1.0, 30.0, 1.0)
-            statorCurrentLimit(30.0)
+            currentLimits(1.0, 10.0, 0.5)
+//            statorCurrentLimit(30.0)
             brakeMode()
         }
 
@@ -57,7 +65,7 @@ object Intake: SubsystemBase("Intake") {
         when (currentState) {
             State.OFF -> {
                 if (hasPiece) {
-                    rollerSetpoint = 0.2
+                    rollerSetpoint = 0.5
                 } else {
                     rollerSetpoint = 0.0
                 }
@@ -68,12 +76,16 @@ object Intake: SubsystemBase("Intake") {
             State.SPIT -> {
                 rollerSetpoint = -0.5
             }
+            State.FORCEOFF -> {
+                rollerSetpoint = 0.0
+            }
         }
     }
 
     enum class State {
         OFF,
         INTAKE,
-        SPIT
+        SPIT,
+        FORCEOFF
     }
 }

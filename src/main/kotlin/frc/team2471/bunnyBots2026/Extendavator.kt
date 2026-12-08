@@ -145,15 +145,18 @@ object Extendavator: SubsystemBase("Extendavator") {
 
     fun setPivot(value: Angle, velocity: AngularVelocity = MAX_PIVOT_VELOCITY, acceleration: AngularAcceleration = MAX_PIVOT_ACCELERATION) {
         val safeValue = value.coerceIn(0.0.degrees, 129.0.degrees)
-        val ff = pivotAccelFFFactor * (extensionAcceleration.asInchesPerSecondPerSecond * -sin(pivotAngle) + elevatorAcceleration.asInchesPerSecondPerSecond * cos(pivotAngle))
-        pivotMotor.setControl(DynamicMotionMagicVoltage(safeValue, velocity, acceleration).withFeedForward(ff))
+        pivotMotor.setControl(DynamicMotionMagicVoltage(safeValue, velocity, acceleration).withFeedForward(pivotFF))
         pivotSetpoint = safeValue
     }
 
+    @get:AutoLogOutput(key = "Extendavator/pivotFF")
+    val pivotFF get() = pivotAccelFFFactor * (extensionVelocity.asInchesPerSecond * -sin(pivotAngle) + elevatorVelocity.asInchesPerSecond * cos(pivotAngle))
     val pivotAccelFFFactor get() = pivotAccelerationFFEntry.getDouble(0.0)
 
     @get:AutoLogOutput(key = "Extendavator/disableExtendavator")
     var disableExtendavator = false
+
+    val poseSetpoint get() = Pose(elevatorSetpoint, extensionSetpoint, pivotSetpoint)
 
     @get:AutoLogOutput(key = "Extendavator/elevatorHeight")
     val elevatorHeight: Distance get() = elevatorMotor.position.valueAsDouble.inches
@@ -168,24 +171,27 @@ object Extendavator: SubsystemBase("Extendavator") {
     val pivotEncoderAbsolutePosition: Angle get() = pivotEncoder.absolutePosition.value
 
     @get:AutoLogOutput(key = "Extendavator/elevatorError")
-    val elevatorError: Distance get() = elevatorMotor.closedLoopError.valueAsDouble.inches
+    val elevatorError: Distance get() = elevatorSetpoint - elevatorHeight
     @get:AutoLogOutput(key = "Extendavator/extensionError")
-    val extensionError: Distance get() = extensionMotor.closedLoopError.valueAsDouble.inches
+    val extensionError: Distance get() = extensionSetpoint - extensionDistance
     @get:AutoLogOutput(key = "Extendavator/pivotError")
-    val pivotError: Angle get() = pivotMotor.closedLoopError.valueAsDouble.rotations
+    val pivotError: Angle get() = pivotSetpoint - pivotAngle
 
-    val totalErrorPose = Pose(elevatorError, extensionError, pivotError)
+    @get:AutoLogOutput(key = "Extendavator/elevatorAtSetpoint")
+    val elevatorAtSetpoint: Boolean get() = elevatorError.absoluteValue() < 1.0.inches
+    @get:AutoLogOutput(key = "Extendavator/extensionAtSetpoint")
+    val extensionAtSetpoint: Boolean get() = extensionError.absoluteValue() < 1.0.inches
+    @get:AutoLogOutput(key = "Extendavator/pivotAtSetpoint")
+    val pivotAtSetpoint: Boolean get() = pivotError.absoluteValue() < 3.0.degrees
+
     @get:AutoLogOutput(key = "Extendavator/atSetpoint")
-    val atSetpoint: Boolean
-        get() {
-            val error = totalErrorPose.absoluteValue()
-            return error.pivotAngle < 1.0.degrees && error.elevatorHeight < 1.0.inches && error.extensionDistance < 1.0.inches
-        }
+    val atSetpoint: Boolean get() = elevatorAtSetpoint && extensionAtSetpoint && pivotAtSetpoint
 
     val heightMMAtSetpoint get() = elevatorMotor.motionMagicAtTarget.value
     val extensionMMAtSetpoint get() = elevatorMotor.motionMagicAtTarget.value
     val pivotMMAtSetpoint get() = elevatorMotor.motionMagicAtTarget.value
 
+    @get:AutoLogOutput(key = "Extendavator/atMotionMagicSetpoint")
     val atMotionMagicSetpoint get() = heightMMAtSetpoint && extensionMMAtSetpoint && pivotMMAtSetpoint
 
     @get:AutoLogOutput(key = "Extendavator/elevatorVelocity")
@@ -243,7 +249,7 @@ object Extendavator: SubsystemBase("Extendavator") {
 
             motionMagic(MAX_PIVOT_VELOCITY.asRotationsPerSecond, MAX_PIVOT_ACCELERATION.asRotationsPerSecondPerSecond)
 
-            p(36.3) // double check
+            p(200.0)
 
             g(0.31, GravityTypeValue.Arm_Cosine)
         }
