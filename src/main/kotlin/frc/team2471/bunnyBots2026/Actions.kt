@@ -1,9 +1,6 @@
 package frc.team2471.bunnyBots2026
 
-import edu.wpi.first.math.geometry.Pose2d
-import edu.wpi.first.math.geometry.Rotation2d
 import edu.wpi.first.wpilibj2.command.Command
-import org.team2471.frc.lib.control.commands.beforeWaitUntil
 import org.team2471.frc.lib.control.commands.finallyRun
 import org.team2471.frc.lib.control.commands.onlyRunWhileTrue
 import org.team2471.frc.lib.control.commands.onlyRunWhileFalse
@@ -13,11 +10,11 @@ import org.team2471.frc.lib.control.commands.runOnceCommand
 import org.team2471.frc.lib.control.commands.sequenceCommand
 import org.team2471.frc.lib.control.commands.waitUntilCommand
 import org.team2471.frc.lib.math.deadband
+import org.team2471.frc.lib.units.degrees
 import org.team2471.frc.lib.units.feet
 import org.team2471.frc.lib.units.inches
-import org.team2471.frc.lib.units.meters
 
-
+// note: get closest tower will be inaccurate because no apriltags, and that could mess up cone counting
 fun aim(targetSupplier: () -> FieldManager.Tower = { FieldManager.closestTower }): Command {
 //    fun getRelative() = targetSupplier.invoke().pose.minus(Drive.localizer.pose.translation)
     return parallelCommand(
@@ -27,18 +24,33 @@ fun aim(targetSupplier: () -> FieldManager.Tower = { FieldManager.closestTower }
 //        },
         Turret.pointTowardsLimelightTarget(),
         sequenceCommand(
-            waitUntilCommand { Vision.getTargetDistance()!! < 4.0.feet },
+            waitUntilCommand {
+                val dist = Vision.targetDistance
+                dist != null && dist < 4.0.feet
+            },
             Extendavator.animateToPoseCmd(Pose.SCORE_BASE),
             runCommand(Extendavator) {
-                val distance = Vision.getTargetDistance()!!
-                val pose = Pose.generateScorePoseForTower(targetSupplier.invoke(), distance)
-                Extendavator.goToPose(pose)
+                val distance = Vision.targetDistance
+                if (distance != null && distance < 4.0.feet) {
+                    val pose = Pose.generateScorePoseForTower(targetSupplier.invoke(), distance)
+                    Extendavator.goToPose(pose)
+                } else {
+                    Extendavator.goToPose(Pose.SCORE_BASE)
+                }
             }
         )
-    ).onlyRunWhileTrue { Vision.seesCone }.finallyRun {
+    ).onlyRunWhileTrue { Vision.seesCone }.repeatedly().finallyRun {
         Extendavator.stow()
-    }.repeatedly()
+    }
 }
+
+fun staticAim(): Command = parallelCommand(
+    Extendavator.animateToPoseCmd(Pose.SCORE_BASE),
+    runCommand(Turret) {
+        Turret.robotCentricSetpoint = 0.0.degrees
+    }
+)
+
 
 //fun lineUp(targetSupplier: () -> FieldManager.Tower = { FieldManager.closestTower }): Command {
 //    fun getLineUpHeading(): Rotation2d {

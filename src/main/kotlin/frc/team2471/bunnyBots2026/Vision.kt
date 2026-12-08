@@ -3,9 +3,11 @@ package frc.team2471.bunnyBots2026
 import edu.wpi.first.units.measure.Angle
 import edu.wpi.first.units.measure.Distance
 import org.team2471.frc.lib.units.absoluteValue
+import org.team2471.frc.lib.units.asRotation2d
 import org.team2471.frc.lib.units.degrees
 import org.team2471.frc.lib.units.feet
 import org.team2471.frc.lib.units.tan
+import org.team2471.frc.lib.units.wrap
 import org.team2471.frc.lib.vision.limelight.LimelightHelpers
 import kotlin.math.sqrt
 
@@ -16,17 +18,33 @@ object Vision {
     val redLimelight: ConeLimelight = ConeLimelight("limelight-left")
 
     val seesCone: Boolean get() = blueLimelight.hasTarget || redLimelight.hasTarget
-    val bothSeeCone: Boolean get() = blueLimelight.hasTarget && redLimelight.hasTarget && isPipelineBoth()
+    val bothSeeCone: Boolean get() = blueLimelight.hasTarget && redLimelight.hasTarget && isPipelineRedBlue
 
-    val averageYawToTarget: Angle get() = (blueLimelight.yawToTarget + redLimelight.yawToTarget) * 0.5
+    val isPipelineRedBlue: Boolean get() = redLimelight.getPipeline() == Pipeline.RED && blueLimelight.getPipeline() == Pipeline.BLUE
 
-
-    init {
-        setPipelineBoth()
+    val averageYawToTarget: Angle? get() {
+        return if (seesCone) {
+            if (bothSeeCone) {
+                if (isPipelineRedBlue) {
+                    // if you see a red cone with one and a blue cone with the other, it doesn't make sense to get the average because the cones are different
+                    null
+                } else {
+                    blueLimelight.yawToTarget.asRotation2d.interpolate(redLimelight.yawToTarget.asRotation2d, 0.5).measure
+                }
+            } else {
+                if (redLimelight.hasTarget) {
+                    redLimelight.yawToTarget
+                } else {
+                    blueLimelight.yawToTarget
+                }
+            }
+        } else {
+            null
+        }
     }
 
 
-    fun getTargetDistance(): Distance? {
+    val targetDistance: Distance? get() {
         if (bothSeeCone) {
             if (redLimelight.yawToTarget == blueLimelight.yawToTarget) return Double.POSITIVE_INFINITY.feet
 
@@ -46,39 +64,38 @@ object Vision {
     }
 
 
-    fun setPipelineBoth() {
+    init {
+        setPipelinesRedBlue()
+    }
+
+
+    fun setPipelinesRedBlue() {
         redLimelight.setPipelineRed()
         blueLimelight.setPipelineBlue()
     }
 
-    fun setPipelineRed() {
+    fun setPipelinesRed() {
         redLimelight.setPipelineRed()
         blueLimelight.setPipelineRed()
     }
 
-    fun setPipelineBlue() {
+    fun setPipelinesBlue() {
         redLimelight.setPipelineBlue()
         blueLimelight.setPipelineBlue()
     }
 
-    fun setPipelineWhite() {
+    fun setPipelinesWhite() {
         redLimelight.setPipelineWhite()
         blueLimelight.setPipelineWhite()
     }
 
-    fun isPipelineBoth(): Boolean {
-        return redLimelight.getPipeline() == Pipeline.RED && blueLimelight.getPipeline() == Pipeline.BLUE
-    }
 
-
-    fun setPipelineStereo() {
-        if (isPipelineBoth()) {
+    fun setPipelinesStereo() {
+        if (isPipelineRedBlue) {
             if (redLimelight.hasTarget) {
-                setPipelineRed()
+                setPipelinesRed()
             } else if (blueLimelight.hasTarget) {
-                setPipelineBlue()
-            } else {
-                setPipelineBoth()
+                setPipelinesBlue()
             }
         }
     }
