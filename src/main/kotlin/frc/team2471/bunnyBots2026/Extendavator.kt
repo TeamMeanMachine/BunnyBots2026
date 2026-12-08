@@ -202,7 +202,7 @@ object Extendavator: SubsystemBase("Extendavator") {
     @get:AutoLogOutput(key = "Extendavator/pivotAcceleration")
     val pivotAcceleration: AngularAcceleration get() = pivotMotor.acceleration.value
 
-
+    @get:AutoLogOutput(key = "Extendavator/elevatorUp")
     val elevatorUp: Boolean get() = elevatorHeight > 16.0.inches
 
 

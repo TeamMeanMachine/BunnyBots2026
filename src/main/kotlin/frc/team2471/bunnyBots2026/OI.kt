@@ -95,7 +95,7 @@ object OI: SubsystemBase("OI") {
         driverController.a().onTrue(runOnceCommand(Extendavator) { Extendavator.stow() })
         driverController.b().onTrue(runOnceCommand(Extendavator) { Extendavator.goToPose(Pose.SCORE_BASE) })
 
-        driverController.x().whileTrue(lineUp())
+        driverController.x().whileTrue(aim())
 
         driverController.y().onTrue(Extendavator.zeroExtendavator())
 

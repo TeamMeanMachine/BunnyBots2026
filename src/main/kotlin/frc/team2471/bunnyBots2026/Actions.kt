@@ -5,6 +5,7 @@ import edu.wpi.first.math.geometry.Rotation2d
 import edu.wpi.first.wpilibj2.command.Command
 import org.team2471.frc.lib.control.commands.beforeWaitUntil
 import org.team2471.frc.lib.control.commands.finallyRun
+import org.team2471.frc.lib.control.commands.onlyRunWhileTrue
 import org.team2471.frc.lib.control.commands.parallelCommand
 import org.team2471.frc.lib.control.commands.runCommand
 import org.team2471.frc.lib.control.commands.runOnceCommand
@@ -21,65 +22,66 @@ import kotlin.math.round
 
 
 fun aim(targetSupplier: () -> FieldManager.Tower = { FieldManager.closestTower }): Command {
-    fun getRelative() = targetSupplier.invoke().pose.minus(Drive.localizer.pose.translation)
+//    fun getRelative() = targetSupplier.invoke().pose.minus(Drive.localizer.pose.translation)
     return parallelCommand(
-        runCommand(Turret) {
-            val angle = getRelative().angle.measure
-            Turret.goToFieldCentricAngle(angle)
-        },
+//        runCommand(Turret) {
+//            val angle = getRelative().angle.measure
+//            Turret.goToFieldCentricAngle(angle)
+//        },
+        Turret.pointTowardsLimelightTarget(),
         sequenceCommand(
-            waitUntilCommand { getRelative().norm.meters < 4.0.feet },
+            waitUntilCommand { Vision.getTargetDistance()!! < 4.0.feet },
             Extendavator.animateToPoseCmd(Pose.SCORE_BASE),
             runCommand(Extendavator) {
-                val distance = getRelative().norm.meters
+                val distance = Vision.getTargetDistance()!!
                 val pose = Pose.generateScorePoseForTower(targetSupplier.invoke(), distance)
                 Extendavator.goToPose(pose)
             }
         )
-    ).finallyRun {
+    ).onlyRunWhileTrue { Vision.seesCone }.finallyRun {
         Extendavator.stow()
-    }
+    }.repeatedly()
 }
 
-fun lineUp(targetSupplier: () -> FieldManager.Tower = { FieldManager.closestTower }): Command {
-    fun getLineUpHeading(): Rotation2d {
-        return Drive.heading
-//        val towerTranslation = targetSupplier().pose
-//        val currentTranslation = Drive.localizer.pose.translation
-//        val angleToTower = currentTranslation.angleTo(towerTranslation).asRotation2d
-//        val headingError = (angleToTower - Drive.heading).rotations
-//        return angleToTower - (round(headingError * 4.0) / 4.0).rotations.asRotation2d
-    }
+//fun lineUp(targetSupplier: () -> FieldManager.Tower = { FieldManager.closestTower }): Command {
+//    fun getLineUpHeading(): Rotation2d {
+//        return Drive.heading
+////        val towerTranslation = targetSupplier().pose
+////        val currentTranslation = Drive.localizer.pose.translation
+////        val angleToTower = currentTranslation.angleTo(towerTranslation).asRotation2d
+////        val headingError = (angleToTower - Drive.heading).rotations
+////        return angleToTower - (round(headingError * 4.0) / 4.0).rotations.asRotation2d
+//    }
+//
+//    return parallelCommand(
+//        aim(targetSupplier),
+//        Drive.joystickDriveAlongCircle({ targetSupplier().pose }, FieldManager.lineupRadius, ::getLineUpHeading, { Drive.localizer.pose }) // ::getLineUpPose is the same as { getLineUpPose() }
+//    )
+//}
 
-    return parallelCommand(
-        aim(targetSupplier),
-        Drive.joystickDriveAlongCircle({ targetSupplier().pose }, FieldManager.lineupRadius, ::getLineUpHeading, { Drive.localizer.pose }) // ::getLineUpPose is the same as { getLineUpPose() }
-    )
-}
-
-fun simpleLineUpAndAim(towerSupplier: () -> FieldManager.Tower = { FieldManager.closestTower }): Command {
-    var tower = towerSupplier()
-    var distanceFromTower = Double.MAX_VALUE.inches
-    var lineupPose = Pose2d()
-    return sequenceCommand(
-        runOnceCommand {
-            tower = towerSupplier()
-            distanceFromTower = Double.MAX_VALUE.inches
-            lineupPose = Drive.calculateLineupPoseToTower(tower)
-            println("simple line up. Tower id ${tower.id} pose ${tower.pose} lineup $lineupPose")
-        },
-        parallelCommand(
-            runCommand(Extendavator) {
-                Extendavator.goToPose(Pose.generateScorePoseForTower(tower))
-            }.beforeWaitUntil { distanceFromTower < 1.0.feet },
-            Drive.driveToAutopilotPoint({ lineupPose }, { Drive.localizer.pose },
-                earlyExit = { robotPose, target ->
-                    distanceFromTower = (target.reference - robotPose).translation.norm.meters
-                    Drive.autoPilot.atTarget(robotPose, target)
-                })
-        )
-    )
-}
+//fun simpleLineUpAndAim(towerSupplier: () -> FieldManager.Tower = { FieldManager.closestTower }): Command {
+//    var tower = towerSupplier()
+//    var distanceFromTower = Double.MAX_VALUE.inches
+//    var lineupPose = Pose2d()
+//    return sequenceCommand(
+//        runOnceCommand {
+//            tower = towerSupplier()
+//            distanceFromTower = Double.MAX_VALUE.inches
+//            lineupPose = Drive.calculateLineupPoseToTower(tower)
+//            println("simple line up. Tower id ${tower.id} pose ${tower.pose} lineup $lineupPose")
+//        },
+//        parallelCommand(
+//            runCommand(Extendavator) {
+//                Extendavator.goToPose(Pose.generateScorePoseForTower(tower))
+//            }.beforeWaitUntil { distanceFromTower < 1.0.feet },
+//            Drive.driveToAutopilotPoint({ lineupPose }, { Drive.localizer.pose },
+//                earlyExit = { robotPose, target ->
+//                    distanceFromTower = (target.reference - robotPose).translation.norm.meters
+//                    Drive.autoPilot.atTarget(robotPose, target)
+//                })
+//        )
+//    )
+//}
 
 fun score(towerSupplier: () -> FieldManager.Tower = { FieldManager.closestTower }): Command {
     return runCommand {
