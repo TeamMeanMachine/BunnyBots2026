@@ -67,7 +67,7 @@ object Vision {
     }
 
     fun isPipelineBoth(): Boolean {
-        return redLimelight.getPipeline() == redLimelight.redPipelineIdx && blueLimelight.getPipeline() == blueLimelight.bluePipelineIdx
+        return redLimelight.getPipeline() == Pipeline.RED && blueLimelight.getPipeline() == Pipeline.BLUE
     }
 
 
@@ -86,32 +86,45 @@ object Vision {
 
     class ConeLimelight(
         val cameraName: String,
-        val redPipelineIdx: Int = 0,
-        val bluePipelineIdx: Int = 1,
-        val whitePipelineIdx: Int = 2
     ) {
         val hasTarget: Boolean get() = LimelightHelpers.getTV(cameraName)//NetworkTableInstance.getDefault().getTable("limelight-intake").getEntry("tv").getBoolean(false)
         val yawToTarget: Angle get() = LimelightHelpers.getTX(cameraName).degrees//NetworkTableInstance.getDefault().getTable("limelight-intake").getEntry("tx").getDouble(0.0)
 
         fun setPipelineRed() {
-            setPipeline(redPipelineIdx)
+            setPipeline(Pipeline.RED)
         }
 
         fun setPipelineBlue() {
-            setPipeline(bluePipelineIdx)
+            setPipeline(Pipeline.BLUE)
         }
 
         fun setPipelineWhite() {
-            setPipeline(whitePipelineIdx)
+            setPipeline(Pipeline.WHITE)
         }
 
+
+        fun setPipeline(color: Pipeline) {
+            setPipeline(color.ordinal)
+        }
 
         fun setPipeline(idx: Int) {
             LimelightHelpers.setPipelineIndex(cameraName, idx)
         }
 
-        fun getPipeline(): Int {
-            return LimelightHelpers.getCurrentPipelineIndex(cameraName).toInt()
+        fun getPipeline(): Pipeline {
+            return when (LimelightHelpers.getCurrentPipelineIndex(cameraName).toInt()) {
+                Pipeline.RED.ordinal -> Pipeline.RED
+                Pipeline.BLUE.ordinal -> Pipeline.BLUE
+                Pipeline.WHITE.ordinal -> Pipeline.WHITE
+                else -> Pipeline.RED
+            }
         }
+    }
+
+
+    enum class Pipeline {
+        RED, // Index 0
+        BLUE, // Index 1
+        WHITE // Index 2
     }
 }
