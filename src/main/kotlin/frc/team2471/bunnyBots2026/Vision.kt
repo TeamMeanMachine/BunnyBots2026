@@ -1,26 +1,28 @@
 package frc.team2471.bunnyBots2026
 
+import edu.wpi.first.math.geometry.Translation2d
 import edu.wpi.first.units.measure.Angle
 import edu.wpi.first.units.measure.Distance
+import org.littletonrobotics.junction.AutoLogOutput
 import org.team2471.frc.lib.units.absoluteValue
+import org.team2471.frc.lib.units.asMeters
 import org.team2471.frc.lib.units.asRotation2d
 import org.team2471.frc.lib.units.degrees
 import org.team2471.frc.lib.units.feet
 import org.team2471.frc.lib.units.tan
-import org.team2471.frc.lib.units.wrap
 import org.team2471.frc.lib.vision.limelight.LimelightHelpers
 import kotlin.math.sqrt
 
 object Vision {
     val SPACING = 1.0.feet
 
-    val blueLimelight: ConeLimelight = ConeLimelight("limelight-intake")
-    val redLimelight: ConeLimelight = ConeLimelight("limelight-left")
+    val rightLimelight: ConeLimelight = ConeLimelight("limelight-right")
+    val leftLimelight: ConeLimelight = ConeLimelight("limelight-left")
 
-    val seesCone: Boolean get() = blueLimelight.hasTarget || redLimelight.hasTarget
-    val bothSeeCone: Boolean get() = blueLimelight.hasTarget && redLimelight.hasTarget && isPipelineRedBlue
+    val seesCone: Boolean get() = rightLimelight.hasTarget || leftLimelight.hasTarget
+    val bothSeeCone: Boolean get() = rightLimelight.hasTarget && leftLimelight.hasTarget && isPipelineRedBlue
 
-    val isPipelineRedBlue: Boolean get() = redLimelight.getPipeline() == Pipeline.RED && blueLimelight.getPipeline() == Pipeline.BLUE
+    val isPipelineRedBlue: Boolean get() = leftLimelight.getPipeline() == Pipeline.RED && rightLimelight.getPipeline() == Pipeline.BLUE
 
     val averageYawToTarget: Angle? get() {
         return if (seesCone) {
@@ -29,13 +31,13 @@ object Vision {
                     // if you see a red cone with one and a blue cone with the other, it doesn't make sense to get the average because the cones are different
                     null
                 } else {
-                    blueLimelight.yawToTarget.asRotation2d.interpolate(redLimelight.yawToTarget.asRotation2d, 0.5).measure
+                    rightLimelight.yawToTarget.asRotation2d.interpolate(leftLimelight.yawToTarget.asRotation2d, 0.5).measure
                 }
             } else {
-                if (redLimelight.hasTarget) {
-                    redLimelight.yawToTarget
+                if (leftLimelight.hasTarget) {
+                    leftLimelight.yawToTarget
                 } else {
-                    blueLimelight.yawToTarget
+                    rightLimelight.yawToTarget
                 }
             }
         } else {
@@ -46,10 +48,10 @@ object Vision {
 
     val targetDistance: Distance? get() {
         if (bothSeeCone) {
-            if (redLimelight.yawToTarget == blueLimelight.yawToTarget) return Double.POSITIVE_INFINITY.feet
+            if (leftLimelight.yawToTarget == rightLimelight.yawToTarget) return Double.POSITIVE_INFINITY.feet
 
-            val tan1 = redLimelight.yawToTarget.tan()
-            val tan2 = blueLimelight.yawToTarget.tan()
+            val tan1 = leftLimelight.yawToTarget.tan()
+            val tan2 = rightLimelight.yawToTarget.tan()
 
             val sum = tan1 + tan2
             val prod = tan1 * tan2
@@ -63,6 +65,18 @@ object Vision {
         }
     }
 
+    @get:AutoLogOutput(key = "Vison/targetRobotRelativeTranslation")
+    val targetRobotRelativeTranslation: Translation2d?
+        get() {
+            val targetDistance = targetDistance
+            val averageYawToTarget = averageYawToTarget
+            return if (targetDistance != null && averageYawToTarget != null) {
+                Translation2d(targetDistance.asMeters, averageYawToTarget.asRotation2d)
+            } else {
+                null
+            }
+        }
+
 
     init {
         setPipelinesRedBlue()
@@ -70,31 +84,31 @@ object Vision {
 
 
     fun setPipelinesRedBlue() {
-        redLimelight.setPipelineRed()
-        blueLimelight.setPipelineBlue()
+        leftLimelight.setPipelineRed()
+        rightLimelight.setPipelineBlue()
     }
 
     fun setPipelinesRed() {
-        redLimelight.setPipelineRed()
-        blueLimelight.setPipelineRed()
+        leftLimelight.setPipelineRed()
+        rightLimelight.setPipelineRed()
     }
 
     fun setPipelinesBlue() {
-        redLimelight.setPipelineBlue()
-        blueLimelight.setPipelineBlue()
+        leftLimelight.setPipelineBlue()
+        rightLimelight.setPipelineBlue()
     }
 
     fun setPipelinesWhite() {
-        redLimelight.setPipelineWhite()
-        blueLimelight.setPipelineWhite()
+        leftLimelight.setPipelineWhite()
+        rightLimelight.setPipelineWhite()
     }
 
 
     fun setPipelinesStereo() {
         if (isPipelineRedBlue) {
-            if (redLimelight.hasTarget) {
+            if (leftLimelight.hasTarget) {
                 setPipelinesRed()
-            } else if (blueLimelight.hasTarget) {
+            } else if (rightLimelight.hasTarget) {
                 setPipelinesBlue()
             }
         }

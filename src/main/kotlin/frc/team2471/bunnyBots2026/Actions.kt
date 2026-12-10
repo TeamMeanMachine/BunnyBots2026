@@ -1,6 +1,9 @@
 package frc.team2471.bunnyBots2026
 
+import edu.wpi.first.units.measure.Angle
 import edu.wpi.first.wpilibj2.command.Command
+import frc.team2471.bunnyBots2026.Extendavator.atSetpoint
+import org.team2471.frc.lib.control.commands.deadlineCommand
 import org.team2471.frc.lib.control.commands.finallyRun
 import org.team2471.frc.lib.control.commands.onlyRunWhileTrue
 import org.team2471.frc.lib.control.commands.onlyRunWhileFalse
@@ -10,9 +13,11 @@ import org.team2471.frc.lib.control.commands.runOnceCommand
 import org.team2471.frc.lib.control.commands.sequenceCommand
 import org.team2471.frc.lib.control.commands.waitUntilCommand
 import org.team2471.frc.lib.math.deadband
+import org.team2471.frc.lib.units.asDegrees
 import org.team2471.frc.lib.units.degrees
 import org.team2471.frc.lib.units.feet
 import org.team2471.frc.lib.units.inches
+import kotlin.math.sign
 
 // note: get closest tower will be inaccurate because no apriltags, and that could mess up cone counting
 fun aim(targetSupplier: () -> FieldManager.Tower = { FieldManager.closestTower }): Command {
@@ -47,7 +52,7 @@ fun aim(targetSupplier: () -> FieldManager.Tower = { FieldManager.closestTower }
 fun staticAim(): Command = parallelCommand(
     Extendavator.animateToPoseCmd(Pose.SCORE_BASE),
     runCommand(Turret) {
-        Turret.robotCentricSetpoint = 0.0.degrees
+        Turret.setRobotCentricSetpoint(0.0.degrees)
     }
 )
 
@@ -103,9 +108,21 @@ fun score(towerSupplier: () -> FieldManager.Tower = { FieldManager.closestTower 
             runCommand {
                 Intake.currentState = Intake.State.SPIT
             },
-            Extendavator.animateToPoseCmd(Pose(startingSetpoint.elevatorHeight + 4.0.inches, startingSetpoint.extensionDistance, startingSetpoint.pivotAngle)),
-        ).onlyRunWhileFalse { OI.driveRightTrigger < 0.5 },
-        Extendavator.animateToPoseCmd(Pose(Pose.current.elevatorHeight, Extendavator.MIN_EXTENSION_DIST, Pose.current.pivotAngle)),
+            Extendavator.animateToPoseCmd {
+                Pose(
+                    startingSetpoint.elevatorHeight + 6.0.inches,
+                    startingSetpoint.extensionDistance,
+                    startingSetpoint.pivotAngle
+                )
+            },
+        ).onlyRunWhileTrue { OI.driveRightTrigger > 0.5 && Intake.hasPiece },
+        Extendavator.animateToPoseCmd({
+            Pose(
+                Pose.current.elevatorHeight,
+                Extendavator.MIN_EXTENSION_DIST,
+                Pose.current.pivotAngle
+            )
+        }),
         runOnceCommand {
             Intake.currentState = Intake.State.OFF
             towerSupplier().stackSize++
@@ -114,7 +131,7 @@ fun score(towerSupplier: () -> FieldManager.Tower = { FieldManager.closestTower 
     )
 }
 
-fun groundIntake(): Command {
+fun groundIntake(overrideTrigger: Double? = null): Command {
     return sequenceCommand(
         parallelCommand(
             Extendavator.animateToPoseCmd(Pose.INTAKE_MIN),
@@ -127,13 +144,85 @@ fun groundIntake(): Command {
             val startingIntakePose = Pose.INTAKE_MIN
             val endingIntakePose = Pose.INTAKE_MAX
             val difference = endingIntakePose - startingIntakePose
-            val intakePose = startingIntakePose + difference * OI.driverController.leftTriggerAxis.deadband(0.25)
+            val trigger = overrideTrigger ?: OI.driverController.leftTriggerAxis.deadband(0.25)
+            val intakePose = startingIntakePose + difference * trigger
 
             Extendavator.goToPose(intakePose)
             Intake.currentState = Intake.State.INTAKE
-        }
+        }.withTimeout(if (overrideTrigger != null) 0.5 else Double.MAX_VALUE)
     ).finallyRun {
         Intake.currentState = Intake.State.OFF
         Extendavator.stow()
     }.onlyRunWhileFalse { Intake.hasPiece }
 }
+
+fun flipCone(flipDirection: FlipDirection): Command {
+    var startingTurretAngle = Turret.robotCentricPosition
+    var closest90 = Turret.robotCentricPosition
+    var doingForwardFlip = false
+    return sequenceCommand(
+        runOnceCommand(Turret) {
+            startingTurretAngle = Turret.robotCentricPosition
+            doingForwardFlip = flipDirection == FlipDirection.FORWARD
+            println("Flipping cone ${flipDirection.name}")
+        },
+        parallelCommand(
+            runCommand(Turret) {
+                val splitTurretPosition = startingTurretAngle + 45.0.degrees
+                closest90 = (splitTurretPosition.asDegrees - splitTurretPosition.asDegrees.mod(90.0)).degrees
+                Turret.setRobotCentricSetpoint(closest90)
+            }.until { Turret.atSetpoint },
+            sequenceCommand(
+                Extendavator.animateToPoseCmd(Pose.DRIVE),
+            )
+        ),
+        if (flipDirection != FlipDirection.FORWARD) {
+            sequenceCommand( // LEFT or RIGHT flip-
+                Extendavator.animateToPoseCmd(Pose.FLIP_START),
+                animateToPoseAndTurretCmd(Pose.FLIP_END, { closest90 + 25.0.degrees * flipDirection.sign }),
+                Extendavator.animateToPoseCmd(Pose.DRIVE),
+                runCommand(Turret) {
+                    Turret.setRobotCentricSetpoint(closest90 + 15.0.degrees * flipDirection.sign)
+                }.until { Turret.atSetpoint },
+            )
+        } else { // FORWARD flip
+            deadlineCommand(
+                sequenceCommand(
+                    Extendavator.animateToPoseCmd(Pose.FLIP_FORWARD_SETUP),
+                    Extendavator.animateToPoseCmd(Pose.FLIP_FORWARD_SETUP_TWO),
+                    Extendavator.animateToPoseCmd(Pose.FLIP_FORWARD_MAX),
+                    Extendavator.animateToPoseCmd(Pose.FLIP_FORWARD_MIN),
+                ),
+                runCommand(Turret) {
+                    Turret.setRobotCentricSetpoint(closest90)
+                }
+            )
+        },
+        deadlineCommand(
+            groundIntake(if (flipDirection == FlipDirection.FORWARD) 1.0 else 0.75),
+            runCommand(Turret) {
+                doingForwardFlip = false
+                Turret.setRobotCentricSetpoint(closest90 + 15.0.degrees * flipDirection.sign)
+            }
+        ),
+    ).finallyRun {
+        Turret.setRobotCentricSetpoint(closest90)
+        Extendavator.stow()
+        doingForwardFlip = false
+    }.onlyRunWhileFalse { Intake.hasPiece && !doingForwardFlip }
+}
+
+enum class FlipDirection(val sign: Double) {
+    RIGHT(1.0),
+    LEFT(-1.0),
+    FORWARD(0.0)
+}
+
+fun animateToPoseAndTurretCmd(pose: Pose, turretRobotCentricAngle: Angle) = animateToPoseAndTurretCmd(pose, { turretRobotCentricAngle })
+
+fun animateToPoseAndTurretCmd(pose: Pose, turretRobotCentricAngle: () -> Angle): Command = runCommand(Extendavator, Turret) {
+    val turretRobotCentricAngle = turretRobotCentricAngle()
+    val maxTime = Extendavator.calculateAnimationTimeWithTurret(pose, turretRobotCentricAngle)
+//    goToPoseWithTime(pose, maxTime)
+    Turret.goToRobotCentricAngleWithTime(turretRobotCentricAngle, maxTime)
+}.until { atSetpoint && Turret.atSetpoint }

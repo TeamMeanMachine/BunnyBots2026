@@ -6,8 +6,18 @@ import com.ctre.phoenix6.signals.StaticFeedforwardSignValue
 import edu.wpi.first.math.geometry.Pose2d
 import edu.wpi.first.math.system.plant.DCMotor
 import edu.wpi.first.units.measure.Angle
+import edu.wpi.first.units.measure.AngularAcceleration
+import edu.wpi.first.units.measure.AngularVelocity
+import edu.wpi.first.units.measure.Time
 import edu.wpi.first.wpilibj2.command.Command
 import edu.wpi.first.wpilibj2.command.SubsystemBase
+import frc.team2471.bunnyBots2026.Extendavator.MAX_ELEVATOR_ACCELERATION
+import frc.team2471.bunnyBots2026.Extendavator.MAX_EXTENSION_ACCELERATION
+import frc.team2471.bunnyBots2026.Extendavator.MAX_PIVOT_ACCELERATION
+import frc.team2471.bunnyBots2026.Extendavator.calculateVelocityForTime
+import frc.team2471.bunnyBots2026.Extendavator.setExtension
+import frc.team2471.bunnyBots2026.Extendavator.setHeight
+import frc.team2471.bunnyBots2026.Extendavator.setPivot
 import org.littletonrobotics.junction.AutoLogOutput
 import org.littletonrobotics.junction.Logger
 import org.team2471.frc.lib.control.commands.finallyRun
@@ -20,10 +30,18 @@ import org.team2471.frc.lib.hardware.ctre.s
 import org.team2471.frc.lib.hardware.ctre.sensorToMechanismRatio
 import org.team2471.frc.lib.hardware.ctre.statorCurrentLimit
 import org.team2471.frc.lib.hardware.loggedMotors.LoggedTalonFX
+import org.team2471.frc.lib.units.absoluteValue
+import org.team2471.frc.lib.units.asInches
+import org.team2471.frc.lib.units.asInchesPerSecondPerSecond
 import org.team2471.frc.lib.units.asRotation2d
 import org.team2471.frc.lib.units.asRotations
+import org.team2471.frc.lib.units.asRotationsPerSecond
+import org.team2471.frc.lib.units.asRotationsPerSecondPerSecond
 import org.team2471.frc.lib.units.degrees
+import org.team2471.frc.lib.units.inchesPerSecond
 import org.team2471.frc.lib.units.rotations
+import org.team2471.frc.lib.units.rotationsPerSecond
+import org.team2471.frc.lib.units.rotationsPerSecondPerSecond
 import org.team2471.frc.lib.units.unWrap
 import org.team2471.frc.lib.util.translation
 
@@ -36,8 +54,6 @@ object Turret: SubsystemBase("Turret") {
     val turretCandi = CANdi(CANSensors.TURRET_CANDI)
 
     val LAMPREY_OFFSET = 0.9715.rotations
-
-    val turretAngle = turretMotor.position.valueAsDouble.rotations
 
     @get:AutoLogOutput(key = "Turret/lampreyAngle")
     val lampreyAngle: Angle get() = turretCandi.pwM1Position.value - LAMPREY_OFFSET
@@ -53,23 +69,50 @@ object Turret: SubsystemBase("Turret") {
 
     @get:AutoLogOutput(key = "Turret/robotCentricSetpoint")
     var robotCentricSetpoint = 0.0.degrees
-        set(value) {
-            field = value.unWrap(turretMotor.position.value)
-            turretMotor.setControl(DynamicMotionMagicVoltage(field.asRotations, motionMagicVel, motionMagicAcc))
-        }
+        private set
+
+    fun setRobotCentricSetpoint(value: Angle, velocity: AngularVelocity = motionMagicVel.rotationsPerSecond, acceleration: AngularAcceleration = motionMagicAcc.rotationsPerSecondPerSecond) {
+        val angle = value.unWrap(turretMotor.position.value)
+        turretMotor.setControl(DynamicMotionMagicVoltage(angle.asRotations, velocity.asRotationsPerSecond, acceleration.asRotationsPerSecondPerSecond))
+        robotCentricSetpoint = angle
+    }
 
     @get:AutoLogOutput(key = "Turret/robotCentricPosition")
     val robotCentricPosition get() = turretMotor.position.value
+    val robotCentricVelocity get() = turretMotor.velocity.value
 
     val fieldCentricPosition get() = robotCentricPosition.asRotation2d + Drive.heading
-    val fieldCentricVelocity get() = turretMotor.velocity.value + Drive.gyroYawRate
+    val fieldCentricVelocity get() = robotCentricVelocity + Drive.gyroYawRate
 
-    val error get() = turretMotor.closedLoopError.value.rotations
+    @get:AutoLogOutput(key = "Turret/error")
+    val error get() = robotCentricSetpoint - robotCentricPosition
+
+    @get:AutoLogOutput(key = "Turret/atSetpoint")
+    val atSetpoint get() = error.absoluteValue() < 3.0.degrees
 
     fun goToFieldCentricAngle(angle: Angle) {
-        robotCentricSetpoint = (angle - Drive.heading.measure)
+        setRobotCentricSetpoint(angle - Drive.heading.measure)
     }
 
+    fun goToRobotCentricAngleWithTime(angle: Angle, time: Time) {
+        val diff = angle - robotCentricPosition
+        val turretVelocity = calculateVelocityForTime(diff.asRotations, time, motionMagicAcc).rotationsPerSecond
+
+        setRobotCentricSetpoint(angle, turretVelocity, motionMagicAcc.rotationsPerSecondPerSecond)
+    }
+
+    fun goToPoseWithTime(pose: Pose, maxTime: Time) {
+
+        val difference = pose - Pose.current
+
+        val elevatorVelocity = calculateVelocityForTime(difference.elevatorHeight.asInches, maxTime, MAX_ELEVATOR_ACCELERATION.asInchesPerSecondPerSecond).inchesPerSecond
+        val extensionVelocity = calculateVelocityForTime(difference.extensionDistance.asInches, maxTime, MAX_EXTENSION_ACCELERATION.asInchesPerSecondPerSecond).inchesPerSecond
+        val pivotVelocity = calculateVelocityForTime(difference.pivotAngle.asRotations, maxTime, MAX_PIVOT_ACCELERATION.asRotationsPerSecondPerSecond).rotationsPerSecond
+
+        setHeight(pose.elevatorHeight, elevatorVelocity)
+        setExtension(pose.extensionDistance, extensionVelocity)
+        setPivot(pose.pivotAngle, pivotVelocity)
+    }
 
     init {
         turretMotor.applyConfiguration {
@@ -91,7 +134,7 @@ object Turret: SubsystemBase("Turret") {
 
     override fun periodic() {
         if (Robot.isDisabled) {
-            robotCentricSetpoint = robotCentricPosition
+            setRobotCentricSetpoint(robotCentricPosition)
         }
         Logger.recordOutput("Turret/turretPose", Pose2d(Drive.localizer.pose.translation, fieldCentricPosition))
     }

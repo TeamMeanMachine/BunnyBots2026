@@ -23,7 +23,14 @@ data class Pose(val elevatorHeight: Distance, val extensionDistance: Distance, v
         val DRIVE = Pose(0.0.inches, Extendavator.MIN_EXTENSION_DIST, 120.0.degrees)
         val INTAKE_MIN = Pose(6.0.inches, 26.0.inches, 31.0.degrees)
         val INTAKE_MAX = Pose(6.0.inches, Extendavator.MAX_EXTENSION_DIST, 31.0.degrees)
-        val SCORE_BASE = Pose(3.0.feet, Extendavator.MAX_EXTENSION_DIST, 20.0.degrees)
+        val SCORE_BASE = Pose(3.0.feet, 25.0.inches, 45.0.degrees)
+
+        val FLIP_START = Pose(0.6.inches, 28.75.inches, 0.0.degrees)
+        val FLIP_END = Pose(0.6.inches, 31.0.inches, -20.0.degrees)
+        val FLIP_FORWARD_SETUP = Pose(0.6.inches, 25.5.inches, -4.0.degrees)
+        val FLIP_FORWARD_SETUP_TWO = Pose(0.6.inches, Extendavator.MAX_EXTENSION_DIST, -4.0.degrees)
+        val FLIP_FORWARD_MAX = Pose(0.6.inches, Extendavator.MAX_EXTENSION_DIST, -4.0.degrees)
+        val FLIP_FORWARD_MIN = Pose(0.6.inches, Extendavator.MIN_EXTENSION_DIST, -4.0.degrees)
 
         fun generateScorePoseForTower(tower: FieldManager.Tower, distance: Distance = SCORE_BASE.extensionDistance): Pose {
             return Pose(SCORE_BASE.elevatorHeight + 1.3.inches * tower.stackSize.toDouble(), distance, SCORE_BASE.pivotAngle)

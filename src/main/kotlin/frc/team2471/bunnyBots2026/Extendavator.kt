@@ -46,7 +46,6 @@ import org.team2471.frc.lib.units.degrees
 import org.team2471.frc.lib.units.inches
 import org.team2471.frc.lib.units.inchesPerSecond
 import org.team2471.frc.lib.units.inchesPerSecondPerSecond
-import org.team2471.frc.lib.units.rotations
 import org.team2471.frc.lib.units.rotationsPerSecond
 import org.team2471.frc.lib.units.rotationsPerSecondPerSecond
 import org.team2471.frc.lib.units.asSeconds
@@ -144,7 +143,7 @@ object Extendavator: SubsystemBase("Extendavator") {
         private set
 
     fun setPivot(value: Angle, velocity: AngularVelocity = MAX_PIVOT_VELOCITY, acceleration: AngularAcceleration = MAX_PIVOT_ACCELERATION) {
-        val safeValue = value.coerceIn(0.0.degrees, 129.0.degrees)
+        val safeValue = value.coerceIn(-25.0.degrees, 129.0.degrees)
         pivotMotor.setControl(DynamicMotionMagicVoltage(safeValue, velocity, acceleration).withFeedForward(pivotFF))
         pivotSetpoint = safeValue
     }
@@ -288,27 +287,29 @@ object Extendavator: SubsystemBase("Extendavator") {
         }
     }
 
-    fun goToPoseWithTime(pose: Pose, maxTime: Time) {
-        fun calculateVelocityForTime(distance: Double, time: Time, maxAcceleration: Double): Double {
-            val totalTime = time.asSeconds
-            if (distance == 0.0 || totalTime <= 0.0 || maxAcceleration <= 0.0) return 0.0
+    fun calculateVelocityForTime(distance: Double, time: Time, maxAcceleration: Double): Double {
+        val totalTime = time.asSeconds
+        if (distance == 0.0 || totalTime <= 0.0 || maxAcceleration <= 0.0) return 0.0
 
-            val direction = if (distance > 0.0) 1.0 else -1.0
-            val distanceMagnitude = distance.absoluteValue
+        val direction = if (distance > 0.0) 1.0 else -1.0
+        val distanceMagnitude = distance.absoluteValue
 
-            // Solve the accel/decel distance equation for the cruise velocity needed to finish in the requested time.
-            val discriminant = maxAcceleration.square() * totalTime.square() - 4.0 * maxAcceleration * distanceMagnitude
+        // Solve the accel/decel distance equation for the cruise velocity needed to finish in the requested time.
+        val discriminant = maxAcceleration.square() * totalTime.square() - 4.0 * maxAcceleration * distanceMagnitude
 
-            val velocityMagnitude = if (discriminant <= 0.0) {
-                // If the requested time is too short for the distance, use the triangular-profile peak velocity.
-                maxAcceleration * totalTime / 2.0
-            } else {
-                // Use the lower quadratic root so the profile stretches to the requested time instead of overshooting it.
-                (maxAcceleration * totalTime - sqrt(discriminant)) / 2.0
-            }
-
-            return velocityMagnitude * direction
+        val velocityMagnitude = if (discriminant <= 0.0) {
+            // If the requested time is too short for the distance, use the triangular-profile peak velocity.
+            maxAcceleration * totalTime / 2.0
+        } else {
+            // Use the lower quadratic root so the profile stretches to the requested time instead of overshooting it.
+            (maxAcceleration * totalTime - sqrt(discriminant)) / 2.0
         }
+
+        return velocityMagnitude * direction
+    }
+
+
+    fun goToPoseWithTime(pose: Pose, maxTime: Time) {
 
         val difference = pose - Pose.current
 
@@ -320,6 +321,11 @@ object Extendavator: SubsystemBase("Extendavator") {
         setExtension(pose.extensionDistance, extensionVelocity)
         setPivot(pose.pivotAngle, pivotVelocity)
     }
+
+    fun animateToPoseCmd(poseSupplier: () -> Pose): Command = run {
+        val pose = poseSupplier()
+        goToPoseWithTime(pose, calculateAnimationTime(pose))
+    }.until { atSetpoint }
 
 
     fun animateToPoseCmd(pose: Pose): Command = run {
@@ -376,70 +382,69 @@ object Extendavator: SubsystemBase("Extendavator") {
         pivotMotor.setPosition(pivotEncoder.absolutePosition.value)
     }
 
+    fun calculateAxisTime(distance: Double, currentVelocity: Double, maxVelocity: Double, maxAcceleration: Double): Time {
+        if (distance == 0.0 || maxVelocity <= 0.0 || maxAcceleration <= 0.0) return 0.0.seconds
+
+        val direction = if (distance > 0.0) 1.0 else -1.0
+        var distanceMagnitude = distance.absoluteValue
+
+        // Project the current velocity onto the direction of travel so positive means moving toward the target.
+        var velocity = currentVelocity * direction
+
+        var totalTime = 0.0
+
+        if (velocity < 0.0) {
+            // If moving away from the target, first account for braking to a stop before moving toward it.
+            val timeToStopMovingAway = -velocity / maxAcceleration
+            val distanceMovedAway = velocity.square() / (2.0 * maxAcceleration)
+
+            totalTime += timeToStopMovingAway
+            distanceMagnitude += distanceMovedAway
+            velocity = 0.0
+        }
+
+        if (velocity > maxVelocity) {
+            // If already faster than the allowed cruise speed, account for slowing down to max velocity.
+            val timeToSlowToMaxVelocity = (velocity - maxVelocity) / maxAcceleration
+            val distanceWhileSlowing = (velocity.square() - maxVelocity.square()) / (2.0 * maxAcceleration)
+
+            totalTime += timeToSlowToMaxVelocity
+            distanceMagnitude -= distanceWhileSlowing
+            velocity = maxVelocity
+
+            if (distanceMagnitude <= 0.0) return totalTime.seconds
+        }
+
+        val stoppingDistance = velocity.square() / (2.0 * maxAcceleration)
+
+        // If the current velocity is high enough to reach the target while braking, only deceleration time is needed.
+        if (stoppingDistance >= distanceMagnitude) return (totalTime + velocity / maxAcceleration).seconds
+
+        val distanceToAccelerateToMaxVelocity = (maxVelocity.square() - velocity.square()) / (2.0 * maxAcceleration)
+        val distanceToDecelerateFromMaxVelocity = maxVelocity.square() / (2.0 * maxAcceleration)
+
+        totalTime += if (distanceMagnitude >= distanceToAccelerateToMaxVelocity + distanceToDecelerateFromMaxVelocity) {
+            // Use a trapezoidal profile when there is enough distance to reach max velocity and cruise.
+            val accelerationTime = (maxVelocity - velocity) / maxAcceleration
+            val cruiseDistance = distanceMagnitude - distanceToAccelerateToMaxVelocity - distanceToDecelerateFromMaxVelocity
+            val cruiseTime = cruiseDistance / maxVelocity
+            val decelerationTime = maxVelocity / maxAcceleration
+
+            accelerationTime + cruiseTime + decelerationTime
+        } else {
+            // Use a triangular profile when the axis must start decelerating before reaching max velocity.
+            val peakVelocity = sqrt((2.0 * maxAcceleration * distanceMagnitude + velocity.square()) / 2.0)
+            val accelerationTime = (peakVelocity - velocity) / maxAcceleration
+            val decelerationTime = peakVelocity / maxAcceleration
+
+            accelerationTime + decelerationTime
+        }
+
+        return totalTime.seconds
+    }
 
 
     fun calculateAnimationTime(setpointPose: Pose, currentPose: Pose = Pose.current, useCurrentVelocity: Boolean = true): Time {
-        fun calculateAxisTime(distance: Double, currentVelocity: Double, maxVelocity: Double, maxAcceleration: Double): Time {
-            if (distance == 0.0 || maxVelocity <= 0.0 || maxAcceleration <= 0.0) return 0.0.seconds
-
-            val direction = if (distance > 0.0) 1.0 else -1.0
-            var distanceMagnitude = distance.absoluteValue
-
-            // Project the current velocity onto the direction of travel so positive means moving toward the target.
-            var velocity = currentVelocity * direction
-
-            var totalTime = 0.0
-
-            if (velocity < 0.0) {
-                // If moving away from the target, first account for braking to a stop before moving toward it.
-                val timeToStopMovingAway = -velocity / maxAcceleration
-                val distanceMovedAway = velocity.square() / (2.0 * maxAcceleration)
-
-                totalTime += timeToStopMovingAway
-                distanceMagnitude += distanceMovedAway
-                velocity = 0.0
-            }
-
-            if (velocity > maxVelocity) {
-                // If already faster than the allowed cruise speed, account for slowing down to max velocity.
-                val timeToSlowToMaxVelocity = (velocity - maxVelocity) / maxAcceleration
-                val distanceWhileSlowing = (velocity.square() - maxVelocity.square()) / (2.0 * maxAcceleration)
-
-                totalTime += timeToSlowToMaxVelocity
-                distanceMagnitude -= distanceWhileSlowing
-                velocity = maxVelocity
-
-                if (distanceMagnitude <= 0.0) return totalTime.seconds
-            }
-
-            val stoppingDistance = velocity.square() / (2.0 * maxAcceleration)
-
-            // If the current velocity is high enough to reach the target while braking, only deceleration time is needed.
-            if (stoppingDistance >= distanceMagnitude) return (totalTime + velocity / maxAcceleration).seconds
-
-            val distanceToAccelerateToMaxVelocity = (maxVelocity.square() - velocity.square()) / (2.0 * maxAcceleration)
-            val distanceToDecelerateFromMaxVelocity = maxVelocity.square() / (2.0 * maxAcceleration)
-
-            totalTime += if (distanceMagnitude >= distanceToAccelerateToMaxVelocity + distanceToDecelerateFromMaxVelocity) {
-                // Use a trapezoidal profile when there is enough distance to reach max velocity and cruise.
-                val accelerationTime = (maxVelocity - velocity) / maxAcceleration
-                val cruiseDistance = distanceMagnitude - distanceToAccelerateToMaxVelocity - distanceToDecelerateFromMaxVelocity
-                val cruiseTime = cruiseDistance / maxVelocity
-                val decelerationTime = maxVelocity / maxAcceleration
-
-                accelerationTime + cruiseTime + decelerationTime
-            } else {
-                // Use a triangular profile when the axis must start decelerating before reaching max velocity.
-                val peakVelocity = sqrt((2.0 * maxAcceleration * distanceMagnitude + velocity.square()) / 2.0)
-                val accelerationTime = (peakVelocity - velocity) / maxAcceleration
-                val decelerationTime = peakVelocity / maxAcceleration
-
-                accelerationTime + decelerationTime
-            }
-
-            return totalTime.seconds
-        }
-
         val difference = setpointPose - currentPose
 
         val currentElevatorVelocity = if (useCurrentVelocity) elevatorVelocity.asInchesPerSecond else 0.0
@@ -451,6 +456,16 @@ object Extendavator: SubsystemBase("Extendavator") {
         val timeForPivot = calculateAxisTime(difference.pivotAngle.asRotations, currentPivotVelocity, MAX_PIVOT_VELOCITY.asRotationsPerSecond, MAX_PIVOT_ACCELERATION.asRotationsPerSecondPerSecond)
 
         return maxOf(timeForElevator, timeForExtension, timeForPivot)
+    }
+
+    fun calculateAnimationTimeWithTurret(setpointPose: Pose, setpointTurret: Angle, currentPose: Pose = Pose.current, currentAngle: Angle = Turret.robotCentricPosition, useCurrentVelocity: Boolean = true): Time {
+        val poseMaxTime = calculateAnimationTime(setpointPose, currentPose, useCurrentVelocity)
+        val angleDiff = setpointTurret - currentAngle
+
+        val currentTurretVelocity = if (useCurrentVelocity) Turret.robotCentricVelocity.asRotationsPerSecond else 0.0
+        val timeForTurret = calculateAxisTime(angleDiff.asRotations, currentTurretVelocity, Turret.motionMagicVel, Turret.motionMagicAcc)
+
+        return maxOf(poseMaxTime, timeForTurret)
     }
 
 }

@@ -8,12 +8,10 @@ import edu.wpi.first.wpilibj.Alert
 import edu.wpi.first.wpilibj2.command.SubsystemBase
 import org.team2471.frc.lib.control.LoopLogger
 import org.team2471.frc.lib.control.MeanCommandXboxController
-import org.team2471.frc.lib.control.commands.runCommand
 import org.team2471.frc.lib.control.commands.runOnceCommand
 import org.team2471.frc.lib.control.commands.toCommand
 import org.team2471.frc.lib.math.deadband
 import org.team2471.frc.lib.math.normalize
-import org.team2471.frc.lib.units.asInches
 import org.team2471.frc.lib.units.asMeters
 import org.team2471.frc.lib.units.feet
 import org.team2471.frc.lib.units.inches
@@ -91,16 +89,18 @@ object OI: SubsystemBase("OI") {
 
         // Default command, normal field-relative drive
         Drive.defaultCommand = Drive.joystickPercentageDrive()
-        Turret.defaultCommand = runCommand(Turret) { Turret.pointTowardDriveTranslation() }
+//        Turret.defaultCommand = runCommand(Turret) { Turret.pointTowardDriveTranslation() }
 
         driverController.a().onTrue(runOnceCommand(Extendavator) { Extendavator.stow() })
-        driverController.b().onTrue(runOnceCommand(Extendavator) { Extendavator.goToPose(Pose.SCORE_BASE) })
+        driverController.rightBumper().onTrue(runOnceCommand(Extendavator) { Extendavator.goToPose(Pose.SCORE_BASE) })
 
-        driverController.x().whileTrue(aim())
+//        driverController.x().whileTrue(aim())
 
-        driverController.y().onTrue(Extendavator.zeroExtendavator())
+        driverController.x().onTrue(flipCone(FlipDirection.LEFT))
+        driverController.b().onTrue(flipCone(FlipDirection.RIGHT))
+        driverController.y().onTrue(flipCone(FlipDirection.FORWARD))
 
-        driverController.rightTrigger().whileTrue(score())
+        driverController.rightTrigger().onTrue(score())
 
         driverController.leftTrigger(0.05).whileTrue(groundIntake())
 
