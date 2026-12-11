@@ -77,10 +77,11 @@ object Robot : LoggedRobot() {
     val oi = OI
     val intake = Intake
     val turret = Turret
+    val vision = Vision
     val extendavator = Extendavator
     val fieldManager = FieldManager
 
-    var allSubsystems = arrayOf(drive, intake, turret, fieldManager, extendavator, oi)
+    var allSubsystems = arrayOf(drive, intake, turret, fieldManager, extendavator, vision, oi)
 
     init {
         // Tells FRC we use Kotlin

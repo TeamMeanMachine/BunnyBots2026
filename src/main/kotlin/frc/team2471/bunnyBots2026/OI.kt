@@ -92,7 +92,8 @@ object OI: SubsystemBase("OI") {
 //        Turret.defaultCommand = runCommand(Turret) { Turret.pointTowardDriveTranslation() }
 
         driverController.a().onTrue(runOnceCommand(Extendavator) { Extendavator.stow() })
-        driverController.rightBumper().onTrue(runOnceCommand(Extendavator) { Extendavator.goToPose(Pose.SCORE_BASE) })
+//        driverController.rightBumper().onTrue(runOnceCommand(Extendavator) { Extendavator.goToPose(Pose.SCORE_BASE) })
+        driverController.rightBumper().whileTrue(aim())
 
 //        driverController.x().whileTrue(aim())
 

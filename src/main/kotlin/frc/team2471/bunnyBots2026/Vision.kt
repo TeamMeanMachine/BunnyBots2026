@@ -1,35 +1,49 @@
 package frc.team2471.bunnyBots2026
 
+import edu.wpi.first.math.filter.Debouncer
 import edu.wpi.first.math.geometry.Translation2d
 import edu.wpi.first.units.measure.Angle
 import edu.wpi.first.units.measure.Distance
+import edu.wpi.first.wpilibj2.command.SubsystemBase
 import org.littletonrobotics.junction.AutoLogOutput
-import org.team2471.frc.lib.units.absoluteValue
+import org.team2471.frc.lib.units.asFeet
 import org.team2471.frc.lib.units.asMeters
 import org.team2471.frc.lib.units.asRotation2d
 import org.team2471.frc.lib.units.degrees
 import org.team2471.frc.lib.units.feet
+import org.team2471.frc.lib.units.inches
 import org.team2471.frc.lib.units.tan
 import org.team2471.frc.lib.vision.limelight.LimelightHelpers
-import kotlin.math.sqrt
+import kotlin.math.hypot
 
-object Vision {
-    val SPACING = 1.0.feet
+object Vision: SubsystemBase() {
+    val CAMERA_SPACING = 1.0.feet
+    val DISTANCE_FUDGE = 2.0.inches
 
     val rightLimelight: ConeLimelight = ConeLimelight("limelight-right")
     val leftLimelight: ConeLimelight = ConeLimelight("limelight-left")
 
+    @get:AutoLogOutput(key = "Vision/seesCone")
     val seesCone: Boolean get() = rightLimelight.hasTarget || leftLimelight.hasTarget
-    val bothSeeCone: Boolean get() = rightLimelight.hasTarget && leftLimelight.hasTarget && isPipelineRedBlue
 
+    private val seesConeDebouncer: Debouncer = Debouncer(0.5, Debouncer.DebounceType.kFalling)
+
+    @get:AutoLogOutput(key = "Vision/seesConeDebounced")
+    val seesConeDebounced get() = seesConeDebouncer.calculate(seesCone)
+
+    @get:AutoLogOutput(key = "Vision/bothSeeCone")
+    val bothSeeCone: Boolean get() = rightLimelight.hasTarget && leftLimelight.hasTarget && !isPipelineRedBlue
+
+    @get:AutoLogOutput(key = "Vision/isPipelineRedBlue")
     val isPipelineRedBlue: Boolean get() = leftLimelight.getPipeline() == Pipeline.RED && rightLimelight.getPipeline() == Pipeline.BLUE
 
+    @get:AutoLogOutput(key = "Vision/averageYawToTarget")
     val averageYawToTarget: Angle? get() {
         return if (seesCone) {
             if (bothSeeCone) {
                 if (isPipelineRedBlue) {
-                    // if you see a red cone with one and a blue cone with the other, it doesn't make sense to get the average because the cones are different
-                    null
+                    // default to red
+                    leftLimelight.yawToTarget
                 } else {
                     rightLimelight.yawToTarget.asRotation2d.interpolate(leftLimelight.yawToTarget.asRotation2d, 0.5).measure
                 }
@@ -46,24 +60,24 @@ object Vision {
     }
 
 
+    @get:AutoLogOutput(key = "Vision/targetDistance")
     val targetDistance: Distance? get() {
-        if (bothSeeCone) {
-            if (leftLimelight.yawToTarget == rightLimelight.yawToTarget) return Double.POSITIVE_INFINITY.feet
+        if (!bothSeeCone) return null
 
-            val tan1 = leftLimelight.yawToTarget.tan()
-            val tan2 = rightLimelight.yawToTarget.tan()
+        // Assumes WPILib convention (CCW positive): right camera has a larger yaw than left camera
+        val tanLeft = LimelightHelpers.getTXNC(leftLimelight.cameraName).degrees.tan()
+        val tanRight = LimelightHelpers.getTXNC(rightLimelight.cameraName).degrees.tan()
+        val tanDiff = tanRight - tanLeft
 
-            val sum = tan1 + tan2
-            val prod = tan1 * tan2
+        // Filter out parallel or diverging rays (noise / seeing different targets)
+        if (tanDiff <= 1e-4) return null
 
-            val outside = (SPACING / (tan2 - tan1)).absoluteValue() * 0.5
-            val inside = sqrt(sum * sum + 4.0 * prod * prod)
+        val x = CAMERA_SPACING / tanDiff
+        val y = x * (tanLeft + tanRight) * 0.5
 
-            return outside * inside
-        } else {
-            return null
-        }
+        return hypot(x.asFeet, y.asFeet).feet + DISTANCE_FUDGE // or SPACING * hypot(1.0, (tanLeft + tanRight) * 0.5) / tanDiff
     }
+
 
     @get:AutoLogOutput(key = "Vison/targetRobotRelativeTranslation")
     val targetRobotRelativeTranslation: Translation2d?

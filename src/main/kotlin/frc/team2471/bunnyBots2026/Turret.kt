@@ -140,11 +140,13 @@ object Turret: SubsystemBase("Turret") {
     }
 
     fun pointTowardsLimelightTarget(): Command = run {
-        if (Vision.seesCone) {
-            println("Has target")
+        if (Vision.seesConeDebounced) {
             Vision.setPipelinesStereo()
-
-            goToFieldCentricAngle(fieldCentricPosition.measure - Vision.averageYawToTarget)
+            val angle: Angle? = Vision.averageYawToTarget
+            if (angle != null) {
+                println("Has target")
+                setRobotCentricSetpoint(robotCentricPosition + angle)
+            }
         }
         else {
             println("No target")

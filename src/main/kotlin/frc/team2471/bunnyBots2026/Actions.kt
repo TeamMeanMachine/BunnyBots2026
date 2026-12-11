@@ -17,6 +17,7 @@ import org.team2471.frc.lib.units.asDegrees
 import org.team2471.frc.lib.units.degrees
 import org.team2471.frc.lib.units.feet
 import org.team2471.frc.lib.units.inches
+import kotlin.inc
 import kotlin.math.sign
 
 // note: get closest tower will be inaccurate because no apriltags, and that could mess up cone counting
@@ -44,9 +45,7 @@ fun aim(targetSupplier: () -> FieldManager.Tower = { FieldManager.closestTower }
                 }
             }
         )
-    ).onlyRunWhileTrue { Vision.seesCone }.repeatedly().finallyRun {
-        Extendavator.stow()
-    }
+    ).onlyRunWhileTrue { Vision.seesConeDebounced }.repeatedly().finallyRun(stowFromScore())
 }
 
 fun staticAim(): Command = parallelCommand(
@@ -116,20 +115,28 @@ fun score(towerSupplier: () -> FieldManager.Tower = { FieldManager.closestTower 
                 )
             },
         ).onlyRunWhileTrue { OI.driveRightTrigger > 0.5 && Intake.hasPiece },
-        Extendavator.animateToPoseCmd({
-            Pose(
-                Pose.current.elevatorHeight,
-                Extendavator.MIN_EXTENSION_DIST,
-                Pose.current.pivotAngle
-            )
-        }),
         runOnceCommand {
-            Intake.currentState = Intake.State.OFF
             towerSupplier().stackSize++
-            Extendavator.stow()
-        }
+        },
+        stowFromScore()
     )
 }
+
+
+fun stowFromScore(): Command = sequenceCommand(
+    Extendavator.animateToPoseCmd({
+        Pose(
+            Pose.current.elevatorHeight,
+            Extendavator.MIN_EXTENSION_DIST,
+            Pose.current.pivotAngle
+        )
+    }),
+    runOnceCommand {
+        Intake.currentState = Intake.State.OFF
+        Extendavator.stow()
+    }
+)
+
 
 fun groundIntake(overrideTrigger: Double? = null): Command {
     return sequenceCommand(
