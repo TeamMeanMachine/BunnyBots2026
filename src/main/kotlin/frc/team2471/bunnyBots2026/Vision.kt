@@ -35,7 +35,7 @@ object Vision: SubsystemBase() {
     val bothSeeCone: Boolean get() = rightLimelight.hasTarget && leftLimelight.hasTarget && !isPipelineRedBlue
 
     @get:AutoLogOutput(key = "Vision/isPipelineRedBlue")
-    val isPipelineRedBlue: Boolean get() = leftLimelight.getPipeline() == Pipeline.RED && rightLimelight.getPipeline() == Pipeline.BLUE
+    val isPipelineRedBlue: Boolean get() = leftLimelight.currentPipeline == Pipeline.RED && rightLimelight.currentPipeline == Pipeline.BLUE
 
     @get:AutoLogOutput(key = "Vision/averageYawToTarget")
     val averageYawToTarget: Angle? get() {
@@ -65,8 +65,8 @@ object Vision: SubsystemBase() {
         if (!bothSeeCone) return null
 
         // Assumes WPILib convention (CCW positive): right camera has a larger yaw than left camera
-        val tanLeft = LimelightHelpers.getTXNC(leftLimelight.cameraName).degrees.tan()
-        val tanRight = LimelightHelpers.getTXNC(rightLimelight.cameraName).degrees.tan()
+        val tanLeft = leftLimelight.yawToTargetNoCrosshair.tan()
+        val tanRight = rightLimelight.yawToTargetNoCrosshair.tan()
         val tanDiff = tanRight - tanLeft
 
         // Filter out parallel or diverging rays (noise / seeing different targets)
@@ -134,6 +134,14 @@ object Vision: SubsystemBase() {
     ) {
         val hasTarget: Boolean get() = LimelightHelpers.getTV(cameraName)//NetworkTableInstance.getDefault().getTable("limelight-intake").getEntry("tv").getBoolean(false)
         val yawToTarget: Angle get() = LimelightHelpers.getTX(cameraName).degrees//NetworkTableInstance.getDefault().getTable("limelight-intake").getEntry("tx").getDouble(0.0)
+        val yawToTargetNoCrosshair: Angle get() = LimelightHelpers.getTXNC(cameraName).degrees
+
+        val currentPipeline: Pipeline get() = when (LimelightHelpers.getCurrentPipelineIndex(cameraName).toInt()) {
+            Pipeline.RED.ordinal -> Pipeline.RED
+            Pipeline.BLUE.ordinal -> Pipeline.BLUE
+            Pipeline.WHITE.ordinal -> Pipeline.WHITE
+            else -> Pipeline.RED
+        }
 
         fun setPipelineRed() {
             setPipeline(Pipeline.RED)
@@ -154,15 +162,6 @@ object Vision: SubsystemBase() {
 
         fun setPipeline(idx: Int) {
             LimelightHelpers.setPipelineIndex(cameraName, idx)
-        }
-
-        fun getPipeline(): Pipeline {
-            return when (LimelightHelpers.getCurrentPipelineIndex(cameraName).toInt()) {
-                Pipeline.RED.ordinal -> Pipeline.RED
-                Pipeline.BLUE.ordinal -> Pipeline.BLUE
-                Pipeline.WHITE.ordinal -> Pipeline.WHITE
-                else -> Pipeline.RED
-            }
         }
     }
 
