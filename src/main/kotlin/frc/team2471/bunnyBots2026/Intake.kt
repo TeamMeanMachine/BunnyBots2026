@@ -29,7 +29,7 @@ object Intake: SubsystemBase("Intake") {
     var currentState = State.OFF
 
     @get:AutoLogOutput(key = "Intake/hasPiece")
-    val hasPiece: Boolean get() = pieceDistance < 0.27
+    val hasPiece: Boolean get() = pieceDistance < 0.29
 
     @get:AutoLogOutput(key = "Intake/pieceDistance")
     val pieceDistance: Double get() = canRange.distance.valueAsDouble
@@ -44,7 +44,7 @@ object Intake: SubsystemBase("Intake") {
 
     init {
         rollerMotor.applyConfiguration {
-            currentLimits(1.0, 10.0, 0.5)
+            currentLimits(1.0, 11.0, 0.5)
 //            statorCurrentLimit(30.0)
             brakeMode()
         }

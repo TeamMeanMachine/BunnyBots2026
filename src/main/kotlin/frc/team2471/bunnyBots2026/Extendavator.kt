@@ -83,8 +83,11 @@ object Extendavator: SubsystemBase("Extendavator") {
     val MAX_ELEVATOR_HEIGHT = 62.11.inches // not actually max, off by ~3.03ish inches
     val ELEVATOR_RANGE = MAX_ELEVATOR_HEIGHT - MIN_ELEVATOR_HEIGHT
 
+    val TRUE_MAX_ELEVATOR_HEIGHT = 65.36.inches
+    val TRUE_MAX_ELEVATOR_RANGE = TRUE_MAX_ELEVATOR_HEIGHT - MIN_ELEVATOR_HEIGHT
+
     val VOLTAGE_AT_MIN = 0.01
-    val VOLTAGE_AT_MAX = 3.288
+    val VOLTAGE_AT_MAX = 3.29
     val VOLTAGE_RANGE = VOLTAGE_AT_MAX - VOLTAGE_AT_MIN
 
     @get:AutoLogOutput(key = "Extendavator/rawEncoderVoltage")
@@ -93,7 +96,7 @@ object Extendavator: SubsystemBase("Extendavator") {
 
     @get:AutoLogOutput(key = "Extendavator/elevatorEncoderValue")
     val elevatorEncoderValue: Distance get() {
-        return ELEVATOR_RANGE * ((rawEncoderVoltage - VOLTAGE_AT_MIN) / VOLTAGE_RANGE) + MIN_ELEVATOR_HEIGHT
+        return TRUE_MAX_ELEVATOR_RANGE * ((rawEncoderVoltage - VOLTAGE_AT_MIN) / VOLTAGE_RANGE) + MIN_ELEVATOR_HEIGHT
     }
 
     // TODO: make match motor encoder, gear ratio is off
@@ -125,9 +128,10 @@ object Extendavator: SubsystemBase("Extendavator") {
         private set
 
     fun setExtension(value: Distance, velocity: LinearVelocity = MAX_EXTENSION_VELOCITY, acceleration: LinearAcceleration = MAX_EXTENSION_ACCELERATION) {
-        val safeValue = (
-            if (Turret.error < 15.0.degrees && Turret.fieldCentricVelocity < 0.25.rotationsPerSecond) value else MIN_EXTENSION_DIST
-        ).coerceIn(MIN_EXTENSION_DIST, MAX_EXTENSION_DIST)
+//        val safeValue = (
+//            if (Turret.error.absoluteValue() < 15.0.degrees && Turret.fieldCentricVelocity.absoluteValue() < 0.25.rotationsPerSecond) value else MIN_EXTENSION_DIST
+//        ).coerceIn(MIN_EXTENSION_DIST, MAX_EXTENSION_DIST)
+        val safeValue = value.coerceIn(MIN_EXTENSION_DIST, MAX_EXTENSION_DIST)
 
         if (disableExtendavator) {
             extensionMotor.setControl(VoltageOut(0.0))
@@ -139,7 +143,7 @@ object Extendavator: SubsystemBase("Extendavator") {
     }
 
     @get:AutoLogOutput(key = "Extendavator/pivotSetpoint")
-    var pivotSetpoint = pivotAngle
+    var pivotSetpoint: Angle = pivotAngle
         private set
 
     fun setPivot(value: Angle, velocity: AngularVelocity = MAX_PIVOT_VELOCITY, acceleration: AngularAcceleration = MAX_PIVOT_ACCELERATION) {
@@ -220,7 +224,7 @@ object Extendavator: SubsystemBase("Extendavator") {
         elevatorMotor.applyConfiguration {
             currentLimits(30.0, 40.0, 1.0)
             inverted(true)
-            sensorToMechanismRatio(0.954418)
+            sensorToMechanismRatio(0.954418 * 1.012478895)
             motionMagic(MAX_ELEVATOR_VELOCITY.asInchesPerSecond, MAX_ELEVATOR_ACCELERATION.asInchesPerSecondPerSecond)
 
             p(1.0)
@@ -271,7 +275,13 @@ object Extendavator: SubsystemBase("Extendavator") {
         }
     }
 
-    fun stow() = goToPose(Pose.DRIVE)
+    fun stow() {
+        if (Intake.hasPiece) {
+            goToPose(Pose.DRIVE_HIGH)
+        } else {
+            goToPose(Pose.DRIVE)
+        }
+    }
 
     fun goToPoseInstant(pose: Pose) {
         setHeight(pose.elevatorHeight)

@@ -101,19 +101,6 @@ object Turret: SubsystemBase("Turret") {
         setRobotCentricSetpoint(angle, turretVelocity, motionMagicAcc.rotationsPerSecondPerSecond)
     }
 
-    fun goToPoseWithTime(pose: Pose, maxTime: Time) {
-
-        val difference = pose - Pose.current
-
-        val elevatorVelocity = calculateVelocityForTime(difference.elevatorHeight.asInches, maxTime, MAX_ELEVATOR_ACCELERATION.asInchesPerSecondPerSecond).inchesPerSecond
-        val extensionVelocity = calculateVelocityForTime(difference.extensionDistance.asInches, maxTime, MAX_EXTENSION_ACCELERATION.asInchesPerSecondPerSecond).inchesPerSecond
-        val pivotVelocity = calculateVelocityForTime(difference.pivotAngle.asRotations, maxTime, MAX_PIVOT_ACCELERATION.asRotationsPerSecondPerSecond).rotationsPerSecond
-
-        setHeight(pose.elevatorHeight, elevatorVelocity)
-        setExtension(pose.extensionDistance, extensionVelocity)
-        setPivot(pose.pivotAngle, pivotVelocity)
-    }
-
     init {
         turretMotor.applyConfiguration {
             currentLimits(30.0, 40.0, 1.0)

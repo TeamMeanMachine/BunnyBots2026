@@ -1,8 +1,10 @@
 package frc.team2471.bunnyBots2026
 
 import edu.wpi.first.units.measure.Angle
+import edu.wpi.first.units.measure.Distance
 import edu.wpi.first.wpilibj2.command.Command
 import frc.team2471.bunnyBots2026.Extendavator.atSetpoint
+import frc.team2471.bunnyBots2026.Extendavator.goToPoseWithTime
 import org.team2471.frc.lib.control.commands.deadlineCommand
 import org.team2471.frc.lib.control.commands.finallyRun
 import org.team2471.frc.lib.control.commands.onlyRunWhileTrue
@@ -14,6 +16,7 @@ import org.team2471.frc.lib.control.commands.sequenceCommand
 import org.team2471.frc.lib.control.commands.waitUntilCommand
 import org.team2471.frc.lib.math.deadband
 import org.team2471.frc.lib.units.asDegrees
+import org.team2471.frc.lib.units.asSeconds
 import org.team2471.frc.lib.units.degrees
 import org.team2471.frc.lib.units.feet
 import org.team2471.frc.lib.units.inches
@@ -23,6 +26,7 @@ import kotlin.math.sign
 // note: get closest tower will be inaccurate because no apriltags, and that could mess up cone counting
 fun aim(targetSupplier: () -> FieldManager.Tower = { FieldManager.closestTower }): Command {
 //    fun getRelative() = targetSupplier.invoke().pose.minus(Drive.localizer.pose.translation)
+    var lastDistance: Distance? = null
     return parallelCommand(
 //        runCommand(Turret) {
 //            val angle = getRelative().angle.measure
@@ -31,17 +35,16 @@ fun aim(targetSupplier: () -> FieldManager.Tower = { FieldManager.closestTower }
         Turret.pointTowardsLimelightTarget(),
         sequenceCommand(
             waitUntilCommand {
-                val dist = Vision.targetDistance
-                dist != null && dist < 4.0.feet
+                lastDistance = Vision.targetDistance
+                lastDistance != null && (lastDistance ?: Double.MAX_VALUE.feet) < 4.0.feet
             },
             Extendavator.animateToPoseCmd(Pose.SCORE_BASE),
             runCommand(Extendavator) {
-                val distance = Vision.targetDistance
+                lastDistance = Vision.targetDistance ?: lastDistance
+                val distance = lastDistance
                 if (distance != null && distance < 4.0.feet) {
                     val pose = Pose.generateScorePoseForTower(targetSupplier.invoke(), distance)
                     Extendavator.goToPose(pose)
-                } else {
-                    Extendavator.goToPose(Pose.SCORE_BASE)
                 }
             }
         )
@@ -186,7 +189,7 @@ fun flipCone(flipDirection: FlipDirection): Command {
         if (flipDirection != FlipDirection.FORWARD) {
             sequenceCommand( // LEFT or RIGHT flip-
                 Extendavator.animateToPoseCmd(Pose.FLIP_START),
-                animateToPoseAndTurretCmd(Pose.FLIP_END, { closest90 + 25.0.degrees * flipDirection.sign }),
+                animateToPoseAndTurretCmd(Pose.FLIP_END, { closest90 + 30.0.degrees * flipDirection.sign }),
                 Extendavator.animateToPoseCmd(Pose.DRIVE),
                 runCommand(Turret) {
                     Turret.setRobotCentricSetpoint(closest90 + 15.0.degrees * flipDirection.sign)
@@ -230,6 +233,6 @@ fun animateToPoseAndTurretCmd(pose: Pose, turretRobotCentricAngle: Angle) = anim
 fun animateToPoseAndTurretCmd(pose: Pose, turretRobotCentricAngle: () -> Angle): Command = runCommand(Extendavator, Turret) {
     val turretRobotCentricAngle = turretRobotCentricAngle()
     val maxTime = Extendavator.calculateAnimationTimeWithTurret(pose, turretRobotCentricAngle)
-//    goToPoseWithTime(pose, maxTime)
+    goToPoseWithTime(pose, maxTime)
     Turret.goToRobotCentricAngleWithTime(turretRobotCentricAngle, maxTime)
 }.until { atSetpoint && Turret.atSetpoint }

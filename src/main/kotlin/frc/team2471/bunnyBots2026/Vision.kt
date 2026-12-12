@@ -31,8 +31,10 @@ object Vision: SubsystemBase() {
     @get:AutoLogOutput(key = "Vision/seesConeDebounced")
     val seesConeDebounced get() = seesConeDebouncer.calculate(seesCone)
 
+    @get:AutoLogOutput(key = "Vision/bothSeeSameCone")
+    val bothSeeSameCone: Boolean get() = bothSeeCone && !isPipelineRedBlue
     @get:AutoLogOutput(key = "Vision/bothSeeCone")
-    val bothSeeCone: Boolean get() = rightLimelight.hasTarget && leftLimelight.hasTarget && !isPipelineRedBlue
+    val bothSeeCone: Boolean get() = rightLimelight.hasTarget && leftLimelight.hasTarget
 
     @get:AutoLogOutput(key = "Vision/isPipelineRedBlue")
     val isPipelineRedBlue: Boolean get() = leftLimelight.currentPipeline == Pipeline.RED && rightLimelight.currentPipeline == Pipeline.BLUE
@@ -42,8 +44,14 @@ object Vision: SubsystemBase() {
         return if (seesCone) {
             if (bothSeeCone) {
                 if (isPipelineRedBlue) {
-                    // default to red
-                    leftLimelight.yawToTarget
+                    // Both see different color cones, pick the cam with highest cone.  TODO: INVERT IF WHEN WE ARE INTAKING
+                    val leftPitch = leftLimelight.pitchToTarget
+                    val rightPitch = rightLimelight.pitchToTarget
+                    if (leftPitch > rightPitch) {
+                        leftLimelight.yawToTarget
+                    } else {
+                        rightLimelight.yawToTarget
+                    }
                 } else {
                     rightLimelight.yawToTarget.asRotation2d.interpolate(leftLimelight.yawToTarget.asRotation2d, 0.5).measure
                 }
@@ -62,7 +70,7 @@ object Vision: SubsystemBase() {
 
     @get:AutoLogOutput(key = "Vision/targetDistance")
     val targetDistance: Distance? get() {
-        if (!bothSeeCone) return null
+        if (!bothSeeSameCone) return null
 
         // Assumes WPILib convention (CCW positive): right camera has a larger yaw than left camera
         val tanLeft = leftLimelight.yawToTargetNoCrosshair.tan()
@@ -79,7 +87,8 @@ object Vision: SubsystemBase() {
     }
 
 
-    @get:AutoLogOutput(key = "Vison/targetRobotRelativeTranslation")
+
+    @get:AutoLogOutput(key = "Vision/targetRobotRelativeTranslation")
     val targetRobotRelativeTranslation: Translation2d?
         get() {
             val targetDistance = targetDistance
@@ -117,13 +126,26 @@ object Vision: SubsystemBase() {
         rightLimelight.setPipelineWhite()
     }
 
+    fun setPipelines(pipeline: Pipeline) {
+        leftLimelight.setPipeline(pipeline)
+        rightLimelight.setPipeline(pipeline)
+    }
+
 
     fun setPipelinesStereo() {
         if (isPipelineRedBlue) {
-            if (leftLimelight.hasTarget) {
-                setPipelinesRed()
-            } else if (rightLimelight.hasTarget) {
-                setPipelinesBlue()
+            if (bothSeeCone) {
+                if (leftLimelight.pitchToTarget > rightLimelight.pitchToTarget) {
+                    setPipelines(leftLimelight.currentPipeline)
+                } else {
+                    setPipelines(rightLimelight.currentPipeline)
+                }
+            } else {
+                if (leftLimelight.hasTarget) {
+                    setPipelinesRed()
+                } else if (rightLimelight.hasTarget) {
+                    setPipelinesBlue()
+                }
             }
         }
     }
@@ -135,6 +157,8 @@ object Vision: SubsystemBase() {
         val hasTarget: Boolean get() = LimelightHelpers.getTV(cameraName)//NetworkTableInstance.getDefault().getTable("limelight-intake").getEntry("tv").getBoolean(false)
         val yawToTarget: Angle get() = LimelightHelpers.getTX(cameraName).degrees//NetworkTableInstance.getDefault().getTable("limelight-intake").getEntry("tx").getDouble(0.0)
         val yawToTargetNoCrosshair: Angle get() = LimelightHelpers.getTXNC(cameraName).degrees
+        // Invert TY because cameras are upside down
+        val pitchToTarget: Angle get() = -LimelightHelpers.getTY(cameraName).degrees//NetworkTableInstance.getDefault().getTable("limelight-intake").getEntry("tx").getDouble(0.0)
 
         val currentPipeline: Pipeline get() = when (LimelightHelpers.getCurrentPipelineIndex(cameraName).toInt()) {
             Pipeline.RED.ordinal -> Pipeline.RED
