@@ -143,23 +143,34 @@ fun stowFromScore(): Command = sequenceCommand(
 
 fun groundIntake(overrideTrigger: Double? = null): Command {
     return sequenceCommand(
-        parallelCommand(
-            Extendavator.animateToPoseCmd(Pose.INTAKE_MIN),
-            runOnceCommand {
-                println("Ground Intake")
-                Intake.currentState = Intake.State.INTAKE
-            }
-        ),
-        runCommand(Extendavator) {
-            val startingIntakePose = Pose.INTAKE_MIN
-            val endingIntakePose = Pose.INTAKE_MAX
-            val difference = endingIntakePose - startingIntakePose
-            val trigger = overrideTrigger ?: OI.driverController.leftTriggerAxis.deadband(0.25)
-            val intakePose = startingIntakePose + difference * trigger
+        deadlineCommand(
+            sequenceCommand(
+                parallelCommand(
+                    Extendavator.animateToPoseCmd(Pose.INTAKE_MIN),
+                    runOnceCommand {
+                        println("Ground Intake")
+                        Intake.currentState = Intake.State.INTAKE
+                    }
+                ),
+                runCommand(Extendavator) {
+                    val startingIntakePose = Pose.INTAKE_MIN
+                    val endingIntakePose = Pose.INTAKE_MAX
+                    val difference = endingIntakePose - startingIntakePose
+                    val trigger = overrideTrigger ?: OI.driverController.leftTriggerAxis.deadband(0.25)
+                    val intakePose = startingIntakePose + difference * trigger
 
-            Extendavator.goToPose(intakePose)
-            Intake.currentState = Intake.State.INTAKE
-        }.withTimeout(if (overrideTrigger != null) 0.5 else Double.MAX_VALUE)
+                    Extendavator.goToPose(intakePose)
+                    Intake.currentState = Intake.State.INTAKE
+                }.withTimeout(if (overrideTrigger != null) 0.5 else Double.MAX_VALUE)
+            ),
+            if (overrideTrigger == null) {
+                runCommand(Turret) {
+                    Turret.setRobotCentricSetpoint(Turret.closest90)
+                }
+            } else {
+                runOnceCommand {}
+            }
+        )
     ).finallyRun {
         Intake.currentState = Intake.State.OFF
         Extendavator.stow()
