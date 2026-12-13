@@ -1,5 +1,6 @@
 package frc.team2471.bunnyBots2026
 
+import edu.wpi.first.math.geometry.Rotation2d
 import edu.wpi.first.units.measure.Angle
 import edu.wpi.first.units.measure.Distance
 import edu.wpi.first.wpilibj.GenericHID
@@ -18,12 +19,9 @@ import org.team2471.frc.lib.control.commands.waitUntilCommand
 import org.team2471.frc.lib.math.deadband
 import org.team2471.frc.lib.units.absoluteValue
 import org.team2471.frc.lib.units.asDegrees
-import org.team2471.frc.lib.units.asSeconds
 import org.team2471.frc.lib.units.degrees
 import org.team2471.frc.lib.units.feet
 import org.team2471.frc.lib.units.inches
-import kotlin.inc
-import kotlin.math.sign
 
 // note: get closest tower will be inaccurate because no apriltags, and that could mess up cone counting
 fun aim(targetSupplier: () -> FieldManager.Tower = { FieldManager.closestTower }): Command {
@@ -40,14 +38,14 @@ fun aim(targetSupplier: () -> FieldManager.Tower = { FieldManager.closestTower }
                 lastDistance = Vision.targetDistance
                 lastDistance != null && (lastDistance ?: Double.MAX_VALUE.feet) < 4.0.feet
             },
-            Extendavator.animateToPoseCmd(Pose.SCORE_BASE),
+            Extendavator.animateToPoseCmd({ Pose.generateScorePoseForTower(targetSupplier.invoke(), Extendavator.MIN_EXTENSION_DIST) }),
             runCommand(Extendavator) {
                 lastDistance = Vision.targetDistance ?: lastDistance
                 val distance = lastDistance
                 if (distance != null && distance < 4.0.feet) {
                     val pose = Pose.generateScorePoseForTower(targetSupplier.invoke(), distance)
                     Extendavator.goToPose(pose)
-                    if ((distance - Extendavator.extensionDistance).absoluteValue() < 2.0.inches) {
+                    if ((distance - Extendavator.extensionDistance).absoluteValue() < 1.0.inches && distance < Extendavator.MAX_EXTENSION_DIST) {
                         OI.driverController.setRumble(GenericHID.RumbleType.kBothRumble, 0.3)
                     } else {
                         OI.driverController.setRumble(GenericHID.RumbleType.kBothRumble, 0.0)
@@ -59,9 +57,11 @@ fun aim(targetSupplier: () -> FieldManager.Tower = { FieldManager.closestTower }
 }
 
 fun staticAim(): Command = parallelCommand(
-    Extendavator.animateToPoseCmd(Pose.SCORE_BASE),
+    runCommand(Extendavator) {
+        Extendavator.goToPose(Pose.generateScorePoseForTower(FieldManager.closestTower, Extendavator.MIN_EXTENSION_DIST))
+    },
     runCommand(Turret) {
-        Turret.setRobotCentricSetpoint(0.0.degrees)
+        Turret.setRobotCentricSetpoint(Turret.closest90)
     }
 )
 
@@ -255,3 +255,18 @@ fun animateToPoseAndTurretCmd(pose: Pose, turretRobotCentricAngle: () -> Angle):
     goToPoseWithTime(pose, maxTime)
     Turret.goToRobotCentricAngleWithTime(turretRobotCentricAngle, maxTime)
 }.until { atSetpoint && Turret.atSetpoint }
+
+
+fun turretSnapJoystickClosest45() = runCommand(Turret) {
+    val rightStickAngle = Rotation2d(OI.driverController.rightX, -OI.driverController.rightY).measure
+    val robotCentricSetpointAngle = rightStickAngle - Drive.heading.measure - 90.0.degrees
+    val splitPosition = robotCentricSetpointAngle + 45.0.degrees
+    Turret.setRobotCentricSetpoint((splitPosition.asDegrees - splitPosition.asDegrees.mod(90.0)).degrees)
+}
+
+fun bunnyIntake() = parallelCommand(
+    Extendavator.animateToPoseCmd(Pose.BUNNY),
+    runCommand {
+        Intake.currentState = Intake.State.INTAKE
+    }.onlyRunWhileTrue { !Intake.hasPiece }.finallyRun { Intake.currentState = Intake.State.OFF }
+)

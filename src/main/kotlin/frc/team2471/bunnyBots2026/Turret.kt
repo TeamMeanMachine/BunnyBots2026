@@ -11,13 +11,7 @@ import edu.wpi.first.units.measure.AngularVelocity
 import edu.wpi.first.units.measure.Time
 import edu.wpi.first.wpilibj2.command.Command
 import edu.wpi.first.wpilibj2.command.SubsystemBase
-import frc.team2471.bunnyBots2026.Extendavator.MAX_ELEVATOR_ACCELERATION
-import frc.team2471.bunnyBots2026.Extendavator.MAX_EXTENSION_ACCELERATION
-import frc.team2471.bunnyBots2026.Extendavator.MAX_PIVOT_ACCELERATION
 import frc.team2471.bunnyBots2026.Extendavator.calculateVelocityForTime
-import frc.team2471.bunnyBots2026.Extendavator.setExtension
-import frc.team2471.bunnyBots2026.Extendavator.setHeight
-import frc.team2471.bunnyBots2026.Extendavator.setPivot
 import org.littletonrobotics.junction.AutoLogOutput
 import org.littletonrobotics.junction.Logger
 import org.team2471.frc.lib.control.commands.finallyRun
@@ -32,14 +26,11 @@ import org.team2471.frc.lib.hardware.ctre.statorCurrentLimit
 import org.team2471.frc.lib.hardware.loggedMotors.LoggedTalonFX
 import org.team2471.frc.lib.units.absoluteValue
 import org.team2471.frc.lib.units.asDegrees
-import org.team2471.frc.lib.units.asInches
-import org.team2471.frc.lib.units.asInchesPerSecondPerSecond
 import org.team2471.frc.lib.units.asRotation2d
 import org.team2471.frc.lib.units.asRotations
 import org.team2471.frc.lib.units.asRotationsPerSecond
 import org.team2471.frc.lib.units.asRotationsPerSecondPerSecond
 import org.team2471.frc.lib.units.degrees
-import org.team2471.frc.lib.units.inchesPerSecond
 import org.team2471.frc.lib.units.rotations
 import org.team2471.frc.lib.units.rotationsPerSecond
 import org.team2471.frc.lib.units.rotationsPerSecondPerSecond
@@ -95,6 +86,12 @@ object Turret: SubsystemBase("Turret") {
         get() {
             val splitTurretPosition = robotCentricPosition + 45.0.degrees
             return (splitTurretPosition.asDegrees - splitTurretPosition.asDegrees.mod(90.0)).degrees
+        }
+
+    val closest45: Angle
+        get() {
+            val splitTurretPosition = robotCentricPosition + (45.0.degrees / 2.0)
+            return (splitTurretPosition.asDegrees - splitTurretPosition.asDegrees.mod(45.0)).degrees
         }
 
     fun goToFieldCentricAngle(angle: Angle) {
