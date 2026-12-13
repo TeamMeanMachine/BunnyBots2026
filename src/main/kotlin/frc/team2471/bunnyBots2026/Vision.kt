@@ -4,6 +4,7 @@ import edu.wpi.first.math.filter.Debouncer
 import edu.wpi.first.math.geometry.Translation2d
 import edu.wpi.first.units.measure.Angle
 import edu.wpi.first.units.measure.Distance
+import edu.wpi.first.wpilibj.Timer
 import edu.wpi.first.wpilibj2.command.SubsystemBase
 import org.littletonrobotics.junction.AutoLogOutput
 import org.team2471.frc.lib.units.asFeet
@@ -26,25 +27,27 @@ object Vision: SubsystemBase() {
     @get:AutoLogOutput(key = "Vision/seesCone")
     val seesCone: Boolean get() = rightLimelight.hasTarget || leftLimelight.hasTarget
 
-    private val seesConeDebouncer: Debouncer = Debouncer(0.5, Debouncer.DebounceType.kFalling)
-
     @get:AutoLogOutput(key = "Vision/seesConeDebounced")
-    val seesConeDebounced get() = seesConeDebouncer.calculate(seesCone)
+    val seesConeDebounced get() = rightLimelight.hasTargetDebounced || leftLimelight.hasTargetDebounced
 
     @get:AutoLogOutput(key = "Vision/bothSeeSameCone")
-    val bothSeeSameCone: Boolean get() = bothSeeCone && !isPipelineRedBlue
+    val bothSeeSameCone: Boolean get() = bothSeeCone && !isCycling
     @get:AutoLogOutput(key = "Vision/bothSeeCone")
     val bothSeeCone: Boolean get() = rightLimelight.hasTarget && leftLimelight.hasTarget
 
-    @get:AutoLogOutput(key = "Vision/isPipelineRedBlue")
-    val isPipelineRedBlue: Boolean get() = leftLimelight.currentPipeline == Pipeline.RED && rightLimelight.currentPipeline == Pipeline.BLUE
+
+    @get:AutoLogOutput(key = "Vision/bothSeeConeDebounced")
+    val bothSeeConeDebounced: Boolean get() = rightLimelight.hasTargetDebounced && leftLimelight.hasTargetDebounced
+
+    @get:AutoLogOutput(key = "Vision/isCycling")
+    val isCycling: Boolean get() = visionState == VisionState.CYCLE
 
     @get:AutoLogOutput(key = "Vision/averageYawToTarget")
     val averageYawToTarget: Angle? get() {
         return if (seesCone) {
             if (bothSeeCone) {
-                if (isPipelineRedBlue) {
-                    // Both see different color cones, pick the cam with highest cone.  TODO: INVERT IF WHEN WE ARE INTAKING
+                if (isCycling) {
+                    // Both see different color cones, pick the cam with highest cone.  TODO: PICK ALLIANCE COLOR WHEN INTAKING
                     val leftPitch = leftLimelight.pitchToTarget
                     val rightPitch = rightLimelight.pitchToTarget
                     if (leftPitch > rightPitch) {
@@ -100,65 +103,100 @@ object Vision: SubsystemBase() {
             }
         }
 
+    @get:AutoLogOutput(key = "Vision/visionState")
+    var visionState: VisionState = VisionState.CYCLE
+    private var prevState: VisionState? = null
+
+    val cycleArray = arrayOf(Pipeline.RED, Pipeline.BLUE)//, Pipeline.WHITE)
+    const val CYCLE_LENGTH = 1.0
+
+    private val cycleTimer = Timer()
 
     init {
-        setPipelinesRedBlue()
+        setPipelinesCycle()
     }
 
+    override fun periodic() {
+        leftLimelight.refreshData()
+        rightLimelight.refreshData()
 
-    fun setPipelinesRedBlue() {
-        leftLimelight.setPipelineRed()
-        rightLimelight.setPipelineBlue()
+        when (visionState) {
+            VisionState.ALL_RED -> {
+                setPipelines(Pipeline.RED)
+            }
+            VisionState.ALL_BLUE -> {
+                setPipelines(Pipeline.BLUE)
+            }
+            VisionState.ALL_WHITE -> {
+                setPipelines(Pipeline.WHITE)
+            }
+            VisionState.CYCLE -> {
+                if (prevState != visionState) {
+                    cycleTimer.restart()
+                }
+                val t = cycleTimer.get()
+                val divisor = CYCLE_LENGTH * cycleArray.size
+                val leftIdx = (t.mod(divisor) / CYCLE_LENGTH).toInt()
+                val rightIdx = ((t + CYCLE_LENGTH).mod(divisor) / CYCLE_LENGTH).toInt()
+                leftLimelight.setPipeline(cycleArray[leftIdx])
+                rightLimelight.setPipeline(cycleArray[rightIdx])
+            }
+        }
+
+        prevState = visionState
     }
-
-    fun setPipelinesRed() {
-        leftLimelight.setPipelineRed()
-        rightLimelight.setPipelineRed()
-    }
-
-    fun setPipelinesBlue() {
-        leftLimelight.setPipelineBlue()
-        rightLimelight.setPipelineBlue()
-    }
-
-    fun setPipelinesWhite() {
-        leftLimelight.setPipelineWhite()
-        rightLimelight.setPipelineWhite()
-    }
-
-    fun setPipelines(pipeline: Pipeline) {
-        leftLimelight.setPipeline(pipeline)
-        rightLimelight.setPipeline(pipeline)
-    }
-
 
     fun setPipelinesStereo() {
-        if (isPipelineRedBlue) {
-            if (bothSeeCone) {
+        if (isCycling) {
+            val seenColor: Pipeline? = if (bothSeeCone) {
                 if (leftLimelight.pitchToTarget > rightLimelight.pitchToTarget) {
-                    setPipelines(leftLimelight.currentPipeline)
+                    leftLimelight.currentPipeline
                 } else {
-                    setPipelines(rightLimelight.currentPipeline)
+                    rightLimelight.currentPipeline
                 }
             } else {
-                if (leftLimelight.hasTarget) {
-                    setPipelinesRed()
-                } else if (rightLimelight.hasTarget) {
-                    setPipelinesBlue()
+                if (leftLimelight.hasTargetDebounced) {
+                    leftLimelight.currentPipeline
+                } else if (rightLimelight.hasTargetDebounced) {
+                    rightLimelight.currentPipeline
+                } else {
+                    null
                 }
+            }
+
+            when (seenColor) {
+                Pipeline.RED -> visionState = VisionState.ALL_RED
+                Pipeline.BLUE -> visionState = VisionState.ALL_BLUE
+                Pipeline.WHITE -> visionState = VisionState.ALL_WHITE
+                else -> {}
             }
         }
     }
 
+    fun setPipelinesCycle() {
+        visionState = VisionState.CYCLE
+    }
+
+
+    private fun setPipelines(pipeline: Pipeline) {
+        leftLimelight.setPipeline(pipeline)
+        rightLimelight.setPipeline(pipeline)
+    }
 
     class ConeLimelight(
         val cameraName: String,
     ) {
-        val hasTarget: Boolean get() = LimelightHelpers.getTV(cameraName)//NetworkTableInstance.getDefault().getTable("limelight-intake").getEntry("tv").getBoolean(false)
-        val yawToTarget: Angle get() = LimelightHelpers.getTX(cameraName).degrees//NetworkTableInstance.getDefault().getTable("limelight-intake").getEntry("tx").getDouble(0.0)
+        private val hasTargetDebouncer = Debouncer(0.5, Debouncer.DebounceType.kFalling)
+
+        var latestResult = LimelightHelpers.getLatestResults(cameraName)
+            private set
+        val captureTimestamp get() = latestResult.timestamp_RIOFPGA_capture
+        val hasTarget: Boolean get() = LimelightHelpers.getTV(cameraName)
+        val hasTargetDebounced: Boolean get() = hasTargetDebouncer.calculate(hasTarget)
+        val yawToTarget: Angle get() = LimelightHelpers.getTX(cameraName).degrees
         val yawToTargetNoCrosshair: Angle get() = LimelightHelpers.getTXNC(cameraName).degrees
         // Invert TY because cameras are upside down
-        val pitchToTarget: Angle get() = -LimelightHelpers.getTY(cameraName).degrees//NetworkTableInstance.getDefault().getTable("limelight-intake").getEntry("tx").getDouble(0.0)
+        val pitchToTarget: Angle get() = -LimelightHelpers.getTY(cameraName).degrees
 
         val currentPipeline: Pipeline get() = when (LimelightHelpers.getCurrentPipelineIndex(cameraName).toInt()) {
             Pipeline.RED.ordinal -> Pipeline.RED
@@ -167,19 +205,6 @@ object Vision: SubsystemBase() {
             else -> Pipeline.RED
         }
 
-        fun setPipelineRed() {
-            setPipeline(Pipeline.RED)
-        }
-
-        fun setPipelineBlue() {
-            setPipeline(Pipeline.BLUE)
-        }
-
-        fun setPipelineWhite() {
-            setPipeline(Pipeline.WHITE)
-        }
-
-
         fun setPipeline(color: Pipeline) {
             setPipeline(color.ordinal)
         }
@@ -187,8 +212,18 @@ object Vision: SubsystemBase() {
         fun setPipeline(idx: Int) {
             LimelightHelpers.setPipelineIndex(cameraName, idx)
         }
+
+        fun refreshData() {
+            latestResult = LimelightHelpers.getLatestResults(cameraName)
+        }
     }
 
+    enum class VisionState {
+        ALL_RED,
+        ALL_BLUE,
+        ALL_WHITE,
+        CYCLE
+    }
 
     enum class Pipeline {
         RED, // Index 0

@@ -2,6 +2,7 @@ package frc.team2471.bunnyBots2026
 
 import edu.wpi.first.units.measure.Angle
 import edu.wpi.first.units.measure.Distance
+import edu.wpi.first.wpilibj.GenericHID
 import edu.wpi.first.wpilibj2.command.Command
 import frc.team2471.bunnyBots2026.Extendavator.atSetpoint
 import frc.team2471.bunnyBots2026.Extendavator.goToPoseWithTime
@@ -15,6 +16,7 @@ import org.team2471.frc.lib.control.commands.runOnceCommand
 import org.team2471.frc.lib.control.commands.sequenceCommand
 import org.team2471.frc.lib.control.commands.waitUntilCommand
 import org.team2471.frc.lib.math.deadband
+import org.team2471.frc.lib.units.absoluteValue
 import org.team2471.frc.lib.units.asDegrees
 import org.team2471.frc.lib.units.asSeconds
 import org.team2471.frc.lib.units.degrees
@@ -45,10 +47,15 @@ fun aim(targetSupplier: () -> FieldManager.Tower = { FieldManager.closestTower }
                 if (distance != null && distance < 4.0.feet) {
                     val pose = Pose.generateScorePoseForTower(targetSupplier.invoke(), distance)
                     Extendavator.goToPose(pose)
+                    if ((distance - Extendavator.extensionDistance).absoluteValue() < 2.0.inches) {
+                        OI.driverController.setRumble(GenericHID.RumbleType.kBothRumble, 0.3)
+                    } else {
+                        OI.driverController.setRumble(GenericHID.RumbleType.kBothRumble, 0.0)
+                    }
                 }
             }
         )
-    ).onlyRunWhileTrue { Vision.seesConeDebounced }.repeatedly().finallyRun(stowFromScore())
+    ).onlyRunWhileTrue { Vision.seesConeDebounced }.repeatedly().finallyRun{ OI.driverController.setRumble(GenericHID.RumbleType.kBothRumble, 0.0) }
 }
 
 fun staticAim(): Command = parallelCommand(
@@ -137,6 +144,7 @@ fun stowFromScore(): Command = sequenceCommand(
     runOnceCommand {
         Intake.currentState = Intake.State.OFF
         Extendavator.stow()
+        Turret.setRobotCentricSetpoint(Turret.closest90)
     }
 )
 

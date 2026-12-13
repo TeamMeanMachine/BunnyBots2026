@@ -144,11 +144,11 @@ object Turret: SubsystemBase("Turret") {
         }
         else {
             println("No target")
-            Vision.setPipelinesRedBlue()
+            Vision.setPipelinesCycle()
 
             pointTowardDriveTranslation()
         }
-    }.finallyRun { Vision.setPipelinesRedBlue() }
+    }.finallyRun { Vision.setPipelinesCycle() }
 
     fun pointTowardDriveTranslation() {
         val joystickTranslation = Drive.getChassisSpeedsFromJoystick().translation

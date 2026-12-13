@@ -227,7 +227,7 @@ object Extendavator: SubsystemBase("Extendavator") {
             sensorToMechanismRatio(0.954418 * 1.012478895)
             motionMagic(MAX_ELEVATOR_VELOCITY.asInchesPerSecond, MAX_ELEVATOR_ACCELERATION.asInchesPerSecondPerSecond)
 
-            p(1.0)
+            p(2.0)
             g(0.4, GravityTypeValue.Elevator_Static)
         }
         elevatorMotor.addFollower(Talons.ELEVATOR_1)
