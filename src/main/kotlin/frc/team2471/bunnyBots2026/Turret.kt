@@ -31,6 +31,7 @@ import org.team2471.frc.lib.hardware.ctre.sensorToMechanismRatio
 import org.team2471.frc.lib.hardware.ctre.statorCurrentLimit
 import org.team2471.frc.lib.hardware.loggedMotors.LoggedTalonFX
 import org.team2471.frc.lib.units.absoluteValue
+import org.team2471.frc.lib.units.asDegrees
 import org.team2471.frc.lib.units.asInches
 import org.team2471.frc.lib.units.asInchesPerSecondPerSecond
 import org.team2471.frc.lib.units.asRotation2d
@@ -89,6 +90,12 @@ object Turret: SubsystemBase("Turret") {
 
     @get:AutoLogOutput(key = "Turret/atSetpoint")
     val atSetpoint get() = error.absoluteValue() < 3.0.degrees
+
+    val closest90: Angle
+        get() {
+            val splitTurretPosition = robotCentricPosition + 45.0.degrees
+            return (splitTurretPosition.asDegrees - splitTurretPosition.asDegrees.mod(90.0)).degrees
+        }
 
     fun goToFieldCentricAngle(angle: Angle) {
         setRobotCentricSetpoint(angle - Drive.heading.measure)
