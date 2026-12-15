@@ -5,18 +5,18 @@
  "variables":{
   "expressions":{},
   "poses":{
-   "LeftShootPose":{
+   "scorePose":{
     "x":{
-     "exp":"3.982003688812256 m",
-     "val":3.982003688812256
+     "exp":"14.5 ft",
+     "val":4.4196
     },
     "y":{
-     "exp":"7.401848316192627 m",
-     "val":7.401848316192627
+     "exp":"8.1 m - 19 in",
+     "val":7.6174
     },
     "heading":{
-     "exp":"LeftShootPose.heading",
-     "val":3.141592653589793
+     "exp":"0 rad",
+     "val":0.0
     }
    }
   }
@@ -24,22 +24,22 @@
  "config":{
   "frontLeft":{
    "x":{
-    "exp":"11 in",
-    "val":0.2794
+    "exp":"12.75 in",
+    "val":0.32384999999999997
    },
    "y":{
-    "exp":"11 in",
-    "val":0.2794
+    "exp":"12.75 in",
+    "val":0.32384999999999997
    }
   },
   "backLeft":{
    "x":{
-    "exp":"-11 in",
-    "val":-0.2794
+    "exp":"-12.75 in",
+    "val":-0.32384999999999997
    },
    "y":{
-    "exp":"11 in",
-    "val":0.2794
+    "exp":"-12.75 in",
+    "val":-0.32384999999999997
    }
   },
   "mass":{
@@ -51,16 +51,16 @@
    "val":100.0
   },
   "gearing":{
-   "exp":"7.125",
-   "val":7.125
+   "exp":"6",
+   "val":6.0
   },
   "radius":{
-   "exp":"1.85 in",
-   "val":0.04699
+   "exp":"1.75 in",
+   "val":0.04445
   },
   "vmax":{
-   "exp":"5000 RPM",
-   "val":523.5987755982989
+   "exp":"5800 RPM",
+   "val":607.3745796940267
   },
   "tmax":{
    "exp":"1 N * m",
@@ -72,16 +72,16 @@
   },
   "bumper":{
    "front":{
-    "exp":"28 in",
-    "val":0.7111999999999999
+    "exp":"18 in",
+    "val":0.4572
    },
    "side":{
-    "exp":"16 in",
-    "val":0.4064
+    "exp":"18 in",
+    "val":0.4572
    },
    "back":{
-    "exp":"16 in",
-    "val":0.4064
+    "exp":"18 in",
+    "val":0.4572
    }
   },
   "differentialTrackWidth":{
