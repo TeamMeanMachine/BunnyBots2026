@@ -29,9 +29,7 @@ import org.team2471.frc.lib.control.CurrentLimits
 import org.team2471.frc.lib.control.LoopLogger
 import org.team2471.frc.lib.hardware.ctre.PhoenixUtil
 import org.team2471.frc.lib.hardware.ctre.currentLimits
-import org.team2471.frc.lib.hardware.ctre.fusedCANCoder
 import org.team2471.frc.lib.hardware.ctre.modifyConfiguration
-import org.team2471.frc.lib.hardware.ctre.useRotorFeedbackSensor
 import org.team2471.frc.lib.localization.PoseLocalizer
 import org.team2471.frc.lib.math.cube
 import org.team2471.frc.lib.math.square
@@ -155,14 +153,6 @@ object Drive: SwerveDriveSubsystem(TunerConstants.drivetrainConstants, *TunerCon
 
         localizer.trackAllTags()
         localizer.disableSingleTagCalculation() // for loop times and we dont use it in 2026
-
-
-        modules.forEach {
-            it.steerMotor.modifyConfiguration {
-                useRotorFeedbackSensor()
-            }
-        }
-
 
         finalInitialization()
     }

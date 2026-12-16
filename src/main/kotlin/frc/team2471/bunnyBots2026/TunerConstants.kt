@@ -159,8 +159,7 @@ object TunerConstants {
              * The remote sensor feedback type to use for the steer motors;
              * When not Pro-licensed, FusedCANcoder/SyncCANcoder automatically falls back to RemoteCANcoder
             */
-            // Sync doesn't work in sim //TODO: Make clear that it uses Fused and find a way to not
-//            FeedbackSource = if (isReal) SwerveModuleConstants.SteerFeedbackType.SyncCANcoder else SwerveModuleConstants.SteerFeedbackType.FusedCANcoder
+            FeedbackSource = SwerveModuleConstants.SteerFeedbackType.SyncCANcoder // THIS LINE DOESN'T DO ANYTHING. Overridden to use rotor sensor in SwerveDriveSubsystem init
 
             /** Moment of Inertia. Only used in simulation */
             DriveInertia = 0.025
