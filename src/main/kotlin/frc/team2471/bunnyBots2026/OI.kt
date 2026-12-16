@@ -15,6 +15,7 @@ import org.team2471.frc.lib.math.normalize
 import org.team2471.frc.lib.units.asMeters
 import org.team2471.frc.lib.units.feet
 import org.team2471.frc.lib.units.inches
+import kotlin.math.hypot
 
 object OI: SubsystemBase("OI") {
     private val table = NetworkTableInstance.getDefault().getTable("OI")
@@ -104,6 +105,11 @@ object OI: SubsystemBase("OI") {
         driverController.rightTrigger().onTrue(score())
 
         driverController.leftTrigger(0.05).whileTrue(groundIntake())
+
+        driverController.leftBumper().and { hypot(driverController.rightX, driverController.rightY) > 0.9 }.whileTrue(turretSnapJoystickClosest45())
+
+        driverController.leftStick().whileTrue(bunnyIntake())
+        driverController.rightStick().whileTrue(staticAim())
 
 
 //        driverController.x().whileTrue(simpleLineUpAndAim())

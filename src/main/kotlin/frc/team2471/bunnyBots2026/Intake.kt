@@ -10,7 +10,6 @@ import org.team2471.frc.lib.control.commands.runCommand
 import org.team2471.frc.lib.hardware.ctre.applyConfiguration
 import org.team2471.frc.lib.hardware.ctre.brakeMode
 import org.team2471.frc.lib.hardware.ctre.currentLimits
-import org.team2471.frc.lib.hardware.ctre.statorCurrentLimit
 import org.team2471.frc.lib.hardware.loggedMotors.LoggedTalonFX
 
 object Intake: SubsystemBase("Intake") {
@@ -29,7 +28,7 @@ object Intake: SubsystemBase("Intake") {
     var currentState = State.OFF
 
     @get:AutoLogOutput(key = "Intake/hasPiece")
-    val hasPiece: Boolean get() = pieceDistance < 0.27
+    val hasPiece: Boolean get() = pieceDistance < 0.29
 
     @get:AutoLogOutput(key = "Intake/pieceDistance")
     val pieceDistance: Double get() = canRange.distance.valueAsDouble
@@ -44,7 +43,7 @@ object Intake: SubsystemBase("Intake") {
 
     init {
         rollerMotor.applyConfiguration {
-            currentLimits(1.0, 10.0, 0.5)
+            currentLimits(2.0, 11.0, 0.5)
 //            statorCurrentLimit(30.0)
             brakeMode()
         }

@@ -43,7 +43,7 @@ object TunerConstants {
 
     private val driveGearRatio = 6.0
     private val steerGearRatio = 25.9
-    private val wheelRadiusInches = 1.75
+    private val wheelRadiusInches = 1.75 * 94.0/96.0
 
     // The steer motor uses any SwerveModule.SteerRequestType control request with the
     // output type specified by SwerveModuleConstants.SteerMotorClosedLoopOutput

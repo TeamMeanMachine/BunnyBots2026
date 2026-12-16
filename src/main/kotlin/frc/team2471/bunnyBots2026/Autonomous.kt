@@ -6,6 +6,7 @@ import edu.wpi.first.wpilibj2.command.CommandScheduler
 import frc.team2471.bunnyBots2026.tests.*
 import org.littletonrobotics.junction.networktables.LoggedDashboardChooser
 import org.team2471.frc.lib.control.Autonomi
+import org.team2471.frc.lib.control.commands.sequenceCommand
 
 
 object Autonomous: Autonomi() {
@@ -27,6 +28,7 @@ object Autonomous: Autonomi() {
         LoggedDashboardChooser<AutoCommand?>("Auto Chooser").apply {
             addOption("8 Foot Straight", AutoCommand(eightFootStraight()))
             addOption("6x6 Square", AutoCommand(squarePathTest()))
+            addOption("Four Cone", AutoCommand(fourCone()))
         }
 
     /** Chooser for test commands */
@@ -56,7 +58,15 @@ object Autonomous: Autonomi() {
     }
 
     fun warmupDriveAlongPath(): Command {
-        val warmupPath = paths["LeftSideDoubleSwipe"]!!.mirrorY()
+        val warmupPath = paths["eightFoot"]!!.mirrorY()
         return Drive.driveAlongChoreoPath(warmupPath, exitSupplier = { percent, error -> percent >= 1.0 || Robot.isEnabled}).ignoringDisable(true)
     }
+
+
+    fun fourCone(): Command {
+        return sequenceCommand(
+            Drive.driveAlongChoreoPath(paths["FourCone"]!!, resetOdometry = true)
+        )
+    }
+
 }

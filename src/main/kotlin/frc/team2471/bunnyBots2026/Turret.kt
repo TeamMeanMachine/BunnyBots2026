@@ -11,13 +11,7 @@ import edu.wpi.first.units.measure.AngularVelocity
 import edu.wpi.first.units.measure.Time
 import edu.wpi.first.wpilibj2.command.Command
 import edu.wpi.first.wpilibj2.command.SubsystemBase
-import frc.team2471.bunnyBots2026.Extendavator.MAX_ELEVATOR_ACCELERATION
-import frc.team2471.bunnyBots2026.Extendavator.MAX_EXTENSION_ACCELERATION
-import frc.team2471.bunnyBots2026.Extendavator.MAX_PIVOT_ACCELERATION
 import frc.team2471.bunnyBots2026.Extendavator.calculateVelocityForTime
-import frc.team2471.bunnyBots2026.Extendavator.setExtension
-import frc.team2471.bunnyBots2026.Extendavator.setHeight
-import frc.team2471.bunnyBots2026.Extendavator.setPivot
 import org.littletonrobotics.junction.AutoLogOutput
 import org.littletonrobotics.junction.Logger
 import org.team2471.frc.lib.control.commands.finallyRun
@@ -31,14 +25,12 @@ import org.team2471.frc.lib.hardware.ctre.sensorToMechanismRatio
 import org.team2471.frc.lib.hardware.ctre.statorCurrentLimit
 import org.team2471.frc.lib.hardware.loggedMotors.LoggedTalonFX
 import org.team2471.frc.lib.units.absoluteValue
-import org.team2471.frc.lib.units.asInches
-import org.team2471.frc.lib.units.asInchesPerSecondPerSecond
+import org.team2471.frc.lib.units.asDegrees
 import org.team2471.frc.lib.units.asRotation2d
 import org.team2471.frc.lib.units.asRotations
 import org.team2471.frc.lib.units.asRotationsPerSecond
 import org.team2471.frc.lib.units.asRotationsPerSecondPerSecond
 import org.team2471.frc.lib.units.degrees
-import org.team2471.frc.lib.units.inchesPerSecond
 import org.team2471.frc.lib.units.rotations
 import org.team2471.frc.lib.units.rotationsPerSecond
 import org.team2471.frc.lib.units.rotationsPerSecondPerSecond
@@ -90,6 +82,18 @@ object Turret: SubsystemBase("Turret") {
     @get:AutoLogOutput(key = "Turret/atSetpoint")
     val atSetpoint get() = error.absoluteValue() < 3.0.degrees
 
+    val closest90: Angle
+        get() {
+            val splitTurretPosition = robotCentricPosition + 45.0.degrees
+            return (splitTurretPosition.asDegrees - splitTurretPosition.asDegrees.mod(90.0)).degrees
+        }
+
+    val closest45: Angle
+        get() {
+            val splitTurretPosition = robotCentricPosition + (45.0.degrees / 2.0)
+            return (splitTurretPosition.asDegrees - splitTurretPosition.asDegrees.mod(45.0)).degrees
+        }
+
     fun goToFieldCentricAngle(angle: Angle) {
         setRobotCentricSetpoint(angle - Drive.heading.measure)
     }
@@ -99,19 +103,6 @@ object Turret: SubsystemBase("Turret") {
         val turretVelocity = calculateVelocityForTime(diff.asRotations, time, motionMagicAcc).rotationsPerSecond
 
         setRobotCentricSetpoint(angle, turretVelocity, motionMagicAcc.rotationsPerSecondPerSecond)
-    }
-
-    fun goToPoseWithTime(pose: Pose, maxTime: Time) {
-
-        val difference = pose - Pose.current
-
-        val elevatorVelocity = calculateVelocityForTime(difference.elevatorHeight.asInches, maxTime, MAX_ELEVATOR_ACCELERATION.asInchesPerSecondPerSecond).inchesPerSecond
-        val extensionVelocity = calculateVelocityForTime(difference.extensionDistance.asInches, maxTime, MAX_EXTENSION_ACCELERATION.asInchesPerSecondPerSecond).inchesPerSecond
-        val pivotVelocity = calculateVelocityForTime(difference.pivotAngle.asRotations, maxTime, MAX_PIVOT_ACCELERATION.asRotationsPerSecondPerSecond).rotationsPerSecond
-
-        setHeight(pose.elevatorHeight, elevatorVelocity)
-        setExtension(pose.extensionDistance, extensionVelocity)
-        setPivot(pose.pivotAngle, pivotVelocity)
     }
 
     init {
@@ -150,11 +141,11 @@ object Turret: SubsystemBase("Turret") {
         }
         else {
             println("No target")
-            Vision.setPipelinesRedBlue()
+            Vision.setPipelinesCycle()
 
             pointTowardDriveTranslation()
         }
-    }.finallyRun { Vision.setPipelinesRedBlue() }
+    }.finallyRun { Vision.setPipelinesCycle() }
 
     fun pointTowardDriveTranslation() {
         val joystickTranslation = Drive.getChassisSpeedsFromJoystick().translation

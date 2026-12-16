@@ -1,8 +1,12 @@
 package frc.team2471.bunnyBots2026
 
+import edu.wpi.first.math.geometry.Rotation2d
 import edu.wpi.first.units.measure.Angle
+import edu.wpi.first.units.measure.Distance
+import edu.wpi.first.wpilibj.GenericHID
 import edu.wpi.first.wpilibj2.command.Command
 import frc.team2471.bunnyBots2026.Extendavator.atSetpoint
+import frc.team2471.bunnyBots2026.Extendavator.goToPoseWithTime
 import org.team2471.frc.lib.control.commands.deadlineCommand
 import org.team2471.frc.lib.control.commands.finallyRun
 import org.team2471.frc.lib.control.commands.onlyRunWhileTrue
@@ -13,16 +17,16 @@ import org.team2471.frc.lib.control.commands.runOnceCommand
 import org.team2471.frc.lib.control.commands.sequenceCommand
 import org.team2471.frc.lib.control.commands.waitUntilCommand
 import org.team2471.frc.lib.math.deadband
+import org.team2471.frc.lib.units.absoluteValue
 import org.team2471.frc.lib.units.asDegrees
 import org.team2471.frc.lib.units.degrees
 import org.team2471.frc.lib.units.feet
 import org.team2471.frc.lib.units.inches
-import kotlin.inc
-import kotlin.math.sign
 
 // note: get closest tower will be inaccurate because no apriltags, and that could mess up cone counting
 fun aim(targetSupplier: () -> FieldManager.Tower = { FieldManager.closestTower }): Command {
 //    fun getRelative() = targetSupplier.invoke().pose.minus(Drive.localizer.pose.translation)
+    var lastDistance: Distance? = null
     return parallelCommand(
 //        runCommand(Turret) {
 //            val angle = getRelative().angle.measure
@@ -31,27 +35,33 @@ fun aim(targetSupplier: () -> FieldManager.Tower = { FieldManager.closestTower }
         Turret.pointTowardsLimelightTarget(),
         sequenceCommand(
             waitUntilCommand {
-                val dist = Vision.targetDistance
-                dist != null && dist < 4.0.feet
+                lastDistance = Vision.targetDistance
+                lastDistance != null && (lastDistance ?: Double.MAX_VALUE.feet) < 4.0.feet
             },
-            Extendavator.animateToPoseCmd(Pose.SCORE_BASE),
+            Extendavator.animateToPoseCmd({ Pose.generateScorePoseForTower(targetSupplier.invoke(), Extendavator.MIN_EXTENSION_DIST) }),
             runCommand(Extendavator) {
-                val distance = Vision.targetDistance
+                lastDistance = Vision.targetDistance ?: lastDistance
+                val distance = lastDistance
                 if (distance != null && distance < 4.0.feet) {
                     val pose = Pose.generateScorePoseForTower(targetSupplier.invoke(), distance)
                     Extendavator.goToPose(pose)
-                } else {
-                    Extendavator.goToPose(Pose.SCORE_BASE)
+                    if ((distance - Extendavator.extensionDistance).absoluteValue() < 1.0.inches && distance < Extendavator.MAX_EXTENSION_DIST) {
+                        OI.driverController.setRumble(GenericHID.RumbleType.kBothRumble, 0.3)
+                    } else {
+                        OI.driverController.setRumble(GenericHID.RumbleType.kBothRumble, 0.0)
+                    }
                 }
             }
         )
-    ).onlyRunWhileTrue { Vision.seesConeDebounced }.repeatedly().finallyRun(stowFromScore())
+    ).onlyRunWhileTrue { Vision.seesConeDebounced }.repeatedly().finallyRun{ OI.driverController.setRumble(GenericHID.RumbleType.kBothRumble, 0.0) }
 }
 
 fun staticAim(): Command = parallelCommand(
-    Extendavator.animateToPoseCmd(Pose.SCORE_BASE),
+    runCommand(Extendavator) {
+        Extendavator.goToPose(Pose.generateScorePoseForTower(FieldManager.closestTower, Extendavator.MIN_EXTENSION_DIST))
+    },
     runCommand(Turret) {
-        Turret.setRobotCentricSetpoint(0.0.degrees)
+        Turret.setRobotCentricSetpoint(Turret.closest90)
     }
 )
 
@@ -134,29 +144,41 @@ fun stowFromScore(): Command = sequenceCommand(
     runOnceCommand {
         Intake.currentState = Intake.State.OFF
         Extendavator.stow()
+        Turret.setRobotCentricSetpoint(Turret.closest90)
     }
 )
 
 
 fun groundIntake(overrideTrigger: Double? = null): Command {
     return sequenceCommand(
-        parallelCommand(
-            Extendavator.animateToPoseCmd(Pose.INTAKE_MIN),
-            runOnceCommand {
-                println("Ground Intake")
-                Intake.currentState = Intake.State.INTAKE
-            }
-        ),
-        runCommand(Extendavator) {
-            val startingIntakePose = Pose.INTAKE_MIN
-            val endingIntakePose = Pose.INTAKE_MAX
-            val difference = endingIntakePose - startingIntakePose
-            val trigger = overrideTrigger ?: OI.driverController.leftTriggerAxis.deadband(0.25)
-            val intakePose = startingIntakePose + difference * trigger
+        deadlineCommand(
+            sequenceCommand(
+                parallelCommand(
+                    Extendavator.animateToPoseCmd(Pose.INTAKE_MIN),
+                    runOnceCommand {
+                        println("Ground Intake")
+                        Intake.currentState = Intake.State.INTAKE
+                    }
+                ),
+                runCommand(Extendavator) {
+                    val startingIntakePose = Pose.INTAKE_MIN
+                    val endingIntakePose = Pose.INTAKE_MAX
+                    val difference = endingIntakePose - startingIntakePose
+                    val trigger = overrideTrigger ?: OI.driverController.leftTriggerAxis.deadband(0.25)
+                    val intakePose = startingIntakePose + difference * trigger
 
-            Extendavator.goToPose(intakePose)
-            Intake.currentState = Intake.State.INTAKE
-        }.withTimeout(if (overrideTrigger != null) 0.5 else Double.MAX_VALUE)
+                    Extendavator.goToPose(intakePose)
+                    Intake.currentState = Intake.State.INTAKE
+                }.withTimeout(if (overrideTrigger != null) 0.5 else Double.MAX_VALUE)
+            ),
+            if (overrideTrigger == null) {
+                runCommand(Turret) {
+                    Turret.setRobotCentricSetpoint(Turret.closest90)
+                }
+            } else {
+                runOnceCommand {}
+            }
+        )
     ).finallyRun {
         Intake.currentState = Intake.State.OFF
         Extendavator.stow()
@@ -186,7 +208,7 @@ fun flipCone(flipDirection: FlipDirection): Command {
         if (flipDirection != FlipDirection.FORWARD) {
             sequenceCommand( // LEFT or RIGHT flip-
                 Extendavator.animateToPoseCmd(Pose.FLIP_START),
-                animateToPoseAndTurretCmd(Pose.FLIP_END, { closest90 + 25.0.degrees * flipDirection.sign }),
+                animateToPoseAndTurretCmd(Pose.FLIP_END, { closest90 + 30.0.degrees * flipDirection.sign }),
                 Extendavator.animateToPoseCmd(Pose.DRIVE),
                 runCommand(Turret) {
                     Turret.setRobotCentricSetpoint(closest90 + 15.0.degrees * flipDirection.sign)
@@ -230,6 +252,21 @@ fun animateToPoseAndTurretCmd(pose: Pose, turretRobotCentricAngle: Angle) = anim
 fun animateToPoseAndTurretCmd(pose: Pose, turretRobotCentricAngle: () -> Angle): Command = runCommand(Extendavator, Turret) {
     val turretRobotCentricAngle = turretRobotCentricAngle()
     val maxTime = Extendavator.calculateAnimationTimeWithTurret(pose, turretRobotCentricAngle)
-//    goToPoseWithTime(pose, maxTime)
+    goToPoseWithTime(pose, maxTime)
     Turret.goToRobotCentricAngleWithTime(turretRobotCentricAngle, maxTime)
 }.until { atSetpoint && Turret.atSetpoint }
+
+
+fun turretSnapJoystickClosest45() = runCommand(Turret) {
+    val rightStickAngle = Rotation2d(OI.driverController.rightX, -OI.driverController.rightY).measure
+    val robotCentricSetpointAngle = rightStickAngle - Drive.heading.measure - 90.0.degrees
+    val splitPosition = robotCentricSetpointAngle + 45.0.degrees
+    Turret.setRobotCentricSetpoint((splitPosition.asDegrees - splitPosition.asDegrees.mod(90.0)).degrees)
+}
+
+fun bunnyIntake() = parallelCommand(
+    Extendavator.animateToPoseCmd(Pose.BUNNY),
+    runCommand {
+        Intake.currentState = Intake.State.INTAKE
+    }.onlyRunWhileTrue { !Intake.hasPiece }.finallyRun { Intake.currentState = Intake.State.OFF }
+)
