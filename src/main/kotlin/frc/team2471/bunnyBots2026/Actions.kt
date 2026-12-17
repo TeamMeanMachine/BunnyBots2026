@@ -22,6 +22,7 @@ import org.team2471.frc.lib.units.asDegrees
 import org.team2471.frc.lib.units.degrees
 import org.team2471.frc.lib.units.feet
 import org.team2471.frc.lib.units.inches
+import org.team2471.frc.lib.units.meters
 
 // note: get closest tower will be inaccurate because no apriltags, and that could mess up cone counting
 fun aim(targetSupplier: () -> FieldManager.Tower = { FieldManager.closestTower }): Command {
@@ -32,15 +33,28 @@ fun aim(targetSupplier: () -> FieldManager.Tower = { FieldManager.closestTower }
 //            val angle = getRelative().angle.measure
 //            Turret.goToFieldCentricAngle(angle)
 //        },
-        Turret.pointTowardsLimelightTarget(),
+        Turret.pointTowardsTower(targetSupplier),
         sequenceCommand(
             waitUntilCommand {
-                lastDistance = Vision.targetDistance
+                val limelightDistance = Vision.targetDistance
+                if (Drive.useLimelights && limelightDistance != null) {
+                    lastDistance = limelightDistance
+                } else if (Drive.useAprilTags && !Drive.allCamerasDisconnected) {
+                    lastDistance = Drive.localizer.pose.translation.getDistance(targetSupplier.invoke().pose).meters
+                } else {
+                    lastDistance = null
+                }
                 lastDistance != null && (lastDistance ?: Double.MAX_VALUE.feet) < 4.0.feet
             },
             Extendavator.animateToPoseCmd({ Pose.generateScorePoseForTower(targetSupplier.invoke(), Extendavator.MIN_EXTENSION_DIST) }),
             runCommand(Extendavator) {
-                lastDistance = Vision.targetDistance ?: lastDistance
+                val limelightDistance = Vision.targetDistance
+                if (Drive.useLimelights && limelightDistance != null) {
+                    lastDistance = limelightDistance
+                } else if (Drive.useAprilTags && !Drive.allCamerasDisconnected) {
+                    lastDistance = Drive.localizer.pose.translation.getDistance(targetSupplier.invoke().pose).meters
+                }
+
                 val distance = lastDistance
                 if (distance != null && distance < 4.0.feet) {
                     val pose = Pose.generateScorePoseForTower(targetSupplier.invoke(), distance)
@@ -53,7 +67,7 @@ fun aim(targetSupplier: () -> FieldManager.Tower = { FieldManager.closestTower }
                 }
             }
         )
-    ).onlyRunWhileTrue { Vision.seesConeDebounced }.repeatedly().finallyRun{ OI.driverController.setRumble(GenericHID.RumbleType.kBothRumble, 0.0) }
+    ).onlyRunWhileTrue { (Vision.seesConeDebounced && Drive.useLimelights) || (Drive.useAprilTags && !Drive.allCamerasDisconnected) }.repeatedly().finallyRun{ OI.driverController.setRumble(GenericHID.RumbleType.kBothRumble, 0.0) }
 }
 
 fun staticAim(): Command = parallelCommand(

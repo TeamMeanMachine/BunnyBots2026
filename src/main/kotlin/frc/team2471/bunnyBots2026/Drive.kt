@@ -48,7 +48,6 @@ import org.team2471.frc.lib.util.demoSpeed
 import org.team2471.frc.lib.util.isBlueAlliance
 import org.team2471.frc.lib.vision.Fiducial
 import org.team2471.frc.lib.vision.QuixVisionCamera
-import org.team2471.frc.lib.vision.photonVision.PhotonVisionCamera
 import kotlin.math.absoluteValue
 
 
@@ -56,9 +55,10 @@ object Drive: SwerveDriveSubsystem(TunerConstants.drivetrainConstants, *TunerCon
     private val table = NetworkTableInstance.getDefault().getTable("Drive")
 
     val useAprilTagsEntry = table.getEntry("UseAprilTags")
-    val increaseDriveCurrentEntry = table.getEntry("IncreaseDriveCurrent")
+    val useLimelightsEntry = table.getEntry("UseLimelights")
 
     val useAprilTags: Boolean get() = useAprilTagsEntry.getBoolean(true)
+    val useLimelights: Boolean get() = useLimelightsEntry.getBoolean(true)
 
     // To reset position use this, also add other pose sources that need reset here.
     override var pose: Pose2d
@@ -95,10 +95,13 @@ object Drive: SwerveDriveSubsystem(TunerConstants.drivetrainConstants, *TunerCon
 
     val cameraDisconnected: Boolean
         get() {
-            cameras.forEach {
-                if (!it.isConnected) return true
-            }
+            cameras.forEach { if (!it.isConnected) return true }
             return false
+        }
+    val allCamerasDisconnected: Boolean
+        get() {
+            cameras.forEach { if (it.isConnected) return false }
+            return true
         }
 
 
@@ -134,8 +137,8 @@ object Drive: SwerveDriveSubsystem(TunerConstants.drivetrainConstants, *TunerCon
 
         useMapleSim = false
 
-        useAprilTagsEntry.setBoolean(true)
-        increaseDriveCurrentEntry.setBoolean(false)
+        useAprilTagsEntry.setBoolean(useAprilTags)
+        useLimelightsEntry.setBoolean(useLimelights)
 
         // MUST start inside the field on bootup for accurate heading measurements due to a PoseLocalizer bug.
         pose = Pose2d(3.0, 3.0, heading)

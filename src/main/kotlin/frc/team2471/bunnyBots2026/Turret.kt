@@ -35,6 +35,7 @@ import org.team2471.frc.lib.units.rotations
 import org.team2471.frc.lib.units.rotationsPerSecond
 import org.team2471.frc.lib.units.rotationsPerSecondPerSecond
 import org.team2471.frc.lib.units.unWrap
+import org.team2471.frc.lib.util.angleTo
 import org.team2471.frc.lib.util.translation
 
 object Turret: SubsystemBase("Turret") {
@@ -94,7 +95,7 @@ object Turret: SubsystemBase("Turret") {
             return (splitTurretPosition.asDegrees - splitTurretPosition.asDegrees.mod(45.0)).degrees
         }
 
-    fun goToFieldCentricAngle(angle: Angle) {
+    fun setFieldCentricSetpoint(angle: Angle) {
         setRobotCentricSetpoint(angle - Drive.heading.measure)
     }
 
@@ -130,19 +131,29 @@ object Turret: SubsystemBase("Turret") {
         Logger.recordOutput("Turret/turretPose", Pose2d(Drive.localizer.pose.translation, fieldCentricPosition))
     }
 
-    fun pointTowardsLimelightTarget(): Command = run {
-        if (Vision.seesConeDebounced) {
-            Vision.setPipelinesStereo()
-            val angle: Angle? = Vision.averageYawToTarget
-            if (angle != null) {
-                println("Has target")
-                setRobotCentricSetpoint(robotCentricPosition + angle)
+    fun pointTowardsTower(towerSupplier: () -> FieldManager.Tower) = run {
+        val aprilTagAngle = Drive.localizer.pose.translation.angleTo(towerSupplier().pose)
+        var limelightAngle: Angle? = null
+        if (Drive.useLimelights) {
+            if (Vision.seesConeDebounced) {
+                Vision.setPipelinesStereo()
+                val angle: Angle? = Vision.averageYawToTarget
+                if (angle != null) {
+                    println("Has target")
+                    limelightAngle = robotCentricPosition + angle + Drive.heading.measure
+                }
+            } else {
+                println("No target")
+                Vision.setPipelinesCycle()
             }
         }
-        else {
-            println("No target")
-            Vision.setPipelinesCycle()
 
+        if (limelightAngle != null && (!Drive.useAprilTags || Drive.allCamerasDisconnected || (limelightAngle - aprilTagAngle).absoluteValue() < 10.0.degrees)) {
+            // Looking at selected tower
+            setFieldCentricSetpoint(limelightAngle)
+        } else if (!Drive.allCamerasDisconnected && Drive.useAprilTags) {
+            setFieldCentricSetpoint(aprilTagAngle)
+        } else {
             pointTowardDriveTranslation()
         }
     }.finallyRun { Vision.setPipelinesCycle() }
@@ -150,7 +161,7 @@ object Turret: SubsystemBase("Turret") {
     fun pointTowardDriveTranslation() {
         val joystickTranslation = Drive.getChassisSpeedsFromJoystick().translation
         if (joystickTranslation.norm > 0.05) {
-            goToFieldCentricAngle(joystickTranslation.angle.measure)
+            setFieldCentricSetpoint(joystickTranslation.angle.measure)
         }
     }
 
