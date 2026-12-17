@@ -5,12 +5,10 @@ import edu.wpi.first.math.geometry.Translation2d
 import edu.wpi.first.networktables.NetworkTableInstance
 import edu.wpi.first.wpilibj.Alert
 import edu.wpi.first.wpilibj2.command.SubsystemBase
-import org.team2471.frc.lib.control.Direction
 import org.team2471.frc.lib.control.LoopLogger
 import org.team2471.frc.lib.control.MeanCommandXboxController
 import org.team2471.frc.lib.control.commands.runOnceCommand
 import org.team2471.frc.lib.control.commands.toCommand
-import org.team2471.frc.lib.control.dPad
 import org.team2471.frc.lib.math.deadband
 import org.team2471.frc.lib.math.normalize
 import kotlin.math.hypot
@@ -102,18 +100,15 @@ object OI: SubsystemBase("OI") {
 
         driverController.rightTrigger().onTrue(score())
 
-        driverController.leftTrigger(0.05).and { driverController.dPad == Direction.IDLE }.whileTrue(groundIntake())
+        driverController.leftTrigger(0.05).and(driverController.leftStick().negate()).whileTrue(groundIntake())
 
         driverController.leftBumper().and { hypot(driverController.rightX, driverController.rightY) > 0.9 }.whileTrue(turretSnapJoystickClosest45())
 
-        driverController.leftStick().whileTrue(bunnyIntake())
+        driverController.leftStick().whileTrue(gamebreaker(GamebreakerCorner.LEFT))
         driverController.rightStick().whileTrue(staticAim())
 
 
 //        driverController.x().whileTrue(simpleLineUpAndAim())
-
-        driverController.povLeft().whileTrue(gamebreaker(GamebreakerCorner.LEFT))
-        driverController.povRight().whileTrue(gamebreaker(GamebreakerCorner.RIGHT))
 
         driverController.povUp().onTrue(runOnceCommand { FieldManager.closestTower.stackSize += 2; println("Move stack up. ${FieldManager.closestTower.stackSize}") })
         driverController.povDown().onTrue(runOnceCommand { FieldManager.closestTower.stackSize -= 2; println("Move stack down. ${FieldManager.closestTower.stackSize}") })
