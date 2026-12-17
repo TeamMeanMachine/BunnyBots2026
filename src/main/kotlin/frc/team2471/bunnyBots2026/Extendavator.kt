@@ -473,7 +473,7 @@ object Extendavator: SubsystemBase("Extendavator") {
         val angleDiff = setpointTurret - currentAngle
 
         val currentTurretVelocity = if (useCurrentVelocity) Turret.robotCentricVelocity.asRotationsPerSecond else 0.0
-        val timeForTurret = calculateAxisTime(angleDiff.asRotations, currentTurretVelocity, Turret.motionMagicVel, Turret.motionMagicAcc)
+        val timeForTurret = calculateAxisTime(angleDiff.asRotations, currentTurretVelocity, Turret.MOTION_MAGIC_VEL, Turret.MOTION_MAGIC_ACC)
 
         return maxOf(poseMaxTime, timeForTurret)
     }

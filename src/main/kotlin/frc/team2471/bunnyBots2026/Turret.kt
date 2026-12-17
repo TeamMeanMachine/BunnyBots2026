@@ -9,7 +9,6 @@ import edu.wpi.first.units.measure.Angle
 import edu.wpi.first.units.measure.AngularAcceleration
 import edu.wpi.first.units.measure.AngularVelocity
 import edu.wpi.first.units.measure.Time
-import edu.wpi.first.wpilibj2.command.Command
 import edu.wpi.first.wpilibj2.command.SubsystemBase
 import frc.team2471.bunnyBots2026.Extendavator.calculateVelocityForTime
 import org.littletonrobotics.junction.AutoLogOutput
@@ -46,25 +45,23 @@ object Turret: SubsystemBase("Turret") {
 //    val zeroLimitSwitchPressed get() = false//zeroLimitSwitch.get()
     val turretCandi = CANdi(CANSensors.TURRET_CANDI)
 
-    val LAMPREY_OFFSET = 0.9715.rotations
+    val LAMPREY_OFFSET = -0.0355.rotations
+
+    @get:AutoLogOutput(key = "Turret/rawLampreyAngle")
+    val rawLampreyAngle get() = turretCandi.pwM1Position.value
 
     @get:AutoLogOutput(key = "Turret/lampreyAngle")
-    val lampreyAngle: Angle get() = turretCandi.pwM1Position.value - LAMPREY_OFFSET
+    val lampreyAngle: Angle get() = rawLampreyAngle - LAMPREY_OFFSET
 
 
-    const val NORMAL_MOTION_MAGIC_VEL = 100.0
-    const val NORMAL_MOTION_MAGIC_ACC = 15.0
-    const val SLOW_MOTION_MAGIC_VEL = 5.0
-    const val SLOW_MOTION_MAGIC_ACC = 1.0
-
-    val motionMagicVel get() = if (Extendavator.elevatorUp) SLOW_MOTION_MAGIC_VEL else NORMAL_MOTION_MAGIC_VEL
-    val motionMagicAcc get() = if (Extendavator.elevatorUp) SLOW_MOTION_MAGIC_ACC else NORMAL_MOTION_MAGIC_ACC
+    const val MOTION_MAGIC_VEL = 100.0
+    const val MOTION_MAGIC_ACC = 5.0
 
     @get:AutoLogOutput(key = "Turret/robotCentricSetpoint")
     var robotCentricSetpoint = 0.0.degrees
         private set
 
-    fun setRobotCentricSetpoint(value: Angle, velocity: AngularVelocity = motionMagicVel.rotationsPerSecond, acceleration: AngularAcceleration = motionMagicAcc.rotationsPerSecondPerSecond) {
+    fun setRobotCentricSetpoint(value: Angle, velocity: AngularVelocity = MOTION_MAGIC_VEL.rotationsPerSecond, acceleration: AngularAcceleration = MOTION_MAGIC_ACC.rotationsPerSecondPerSecond) {
         val angle = value.unWrap(turretMotor.position.value)
         turretMotor.setControl(DynamicMotionMagicVoltage(angle.asRotations, velocity.asRotationsPerSecond, acceleration.asRotationsPerSecondPerSecond))
         robotCentricSetpoint = angle
@@ -74,6 +71,7 @@ object Turret: SubsystemBase("Turret") {
     val robotCentricPosition get() = turretMotor.position.value
     val robotCentricVelocity get() = turretMotor.velocity.value
 
+    @get:AutoLogOutput(key = "Turret/fieldCentricPosition")
     val fieldCentricPosition get() = robotCentricPosition.asRotation2d + Drive.heading
     val fieldCentricVelocity get() = robotCentricVelocity + Drive.gyroYawRate
 
@@ -101,20 +99,20 @@ object Turret: SubsystemBase("Turret") {
 
     fun goToRobotCentricAngleWithTime(angle: Angle, time: Time) {
         val diff = angle - robotCentricPosition
-        val turretVelocity = calculateVelocityForTime(diff.asRotations, time, motionMagicAcc).rotationsPerSecond
+        val turretVelocity = calculateVelocityForTime(diff.asRotations, time, MOTION_MAGIC_ACC).rotationsPerSecond
 
-        setRobotCentricSetpoint(angle, turretVelocity, motionMagicAcc.rotationsPerSecondPerSecond)
+        setRobotCentricSetpoint(angle, turretVelocity, MOTION_MAGIC_ACC.rotationsPerSecondPerSecond)
     }
 
     init {
         turretMotor.applyConfiguration {
             currentLimits(30.0, 40.0, 1.0)
 
-            p(25.0)
+            p(45.0)
             s(0.2, StaticFeedforwardSignValue.UseVelocitySign)
             statorCurrentLimit(60.0)
             sensorToMechanismRatio(37.0)
-            motionMagic(NORMAL_MOTION_MAGIC_VEL, NORMAL_MOTION_MAGIC_ACC)
+            motionMagic(MOTION_MAGIC_VEL, MOTION_MAGIC_ACC)
 
             brakeMode()
         }

@@ -23,6 +23,7 @@ import org.team2471.frc.lib.units.degrees
 import org.team2471.frc.lib.units.feet
 import org.team2471.frc.lib.units.inches
 import org.team2471.frc.lib.units.meters
+import org.team2471.frc.lib.util.isRedAlliance
 
 // note: get closest tower will be inaccurate because no apriltags, and that could mess up cone counting
 fun aim(targetSupplier: () -> FieldManager.Tower = { FieldManager.closestTower }): Command {
@@ -120,7 +121,7 @@ fun staticAim(): Command = parallelCommand(
 //    )
 //}
 
-fun score(towerSupplier: () -> FieldManager.Tower = { FieldManager.closestTower }): Command {
+fun score(towerSupplier: () -> FieldManager.Tower = { FieldManager.closestTower }, forceScore: Boolean = false): Command {
     var startingSetpoint = Extendavator.poseSetpoint
     return sequenceCommand(
         runOnceCommand {
@@ -138,32 +139,34 @@ fun score(towerSupplier: () -> FieldManager.Tower = { FieldManager.closestTower 
                     startingSetpoint.pivotAngle
                 )
             },
-        ).onlyRunWhileTrue { OI.driveRightTrigger > 0.5 && Intake.hasPiece },
+        ).onlyRunWhileTrue { (OI.driveRightTrigger > 0.5 || forceScore) && Intake.hasPiece },
         runOnceCommand {
             towerSupplier().stackSize++
         },
-        stowFromScore()
+        stowFromScore(!forceScore)
     )
 }
 
 
-fun stowFromScore(): Command = sequenceCommand(
+fun stowFromScore(goToStow: Boolean = true): Command = sequenceCommand(
     Extendavator.animateToPoseCmd({
         Pose(
             Pose.current.elevatorHeight,
             Extendavator.MIN_EXTENSION_DIST,
-            Pose.current.pivotAngle
+            if (goToStow) Pose.current.pivotAngle else Pose.DRIVE.pivotAngle
         )
     }),
     runOnceCommand {
         Intake.currentState = Intake.State.OFF
-        Extendavator.stow()
+        if (goToStow) {
+            Extendavator.stow()
+        }
         Turret.setRobotCentricSetpoint(Turret.closest90)
     }
 )
 
 
-fun groundIntake(overrideTrigger: Double? = null): Command {
+fun groundIntake(overrideTrigger: Double? = null, neverExit: Boolean = false): Command {
     return sequenceCommand(
         deadlineCommand(
             sequenceCommand(
@@ -174,18 +177,30 @@ fun groundIntake(overrideTrigger: Double? = null): Command {
                         Intake.currentState = Intake.State.INTAKE
                     }
                 ),
-                runCommand(Extendavator) {
-                    val startingIntakePose = Pose.INTAKE_MIN
-                    val endingIntakePose = Pose.INTAKE_MAX
-                    val difference = endingIntakePose - startingIntakePose
-                    val trigger = overrideTrigger ?: OI.driverController.leftTriggerAxis.deadband(0.25)
-                    val intakePose = startingIntakePose + difference * trigger
+                deadlineCommand(
+                    runCommand(Extendavator) {
+                        var startingIntakePose = Pose.INTAKE_MIN
+                        val endingIntakePose = Pose.INTAKE_MAX
+                        val difference = endingIntakePose - startingIntakePose
+                        val trigger = overrideTrigger ?: OI.driverController.leftTriggerAxis.deadband(0.25)
+                        if (neverExit && trigger == 0.0) {
+                            startingIntakePose = startingIntakePose.copy(extensionDistance = Extendavator.MIN_EXTENSION_DIST)
+                        }
+                        val intakePose = startingIntakePose + difference * trigger
 
-                    Extendavator.goToPose(intakePose)
-                    Intake.currentState = Intake.State.INTAKE
-                }.withTimeout(if (overrideTrigger != null) 0.5 else Double.MAX_VALUE)
+                        Extendavator.goToPose(intakePose)
+                        Intake.currentState = Intake.State.INTAKE
+                    }.withTimeout(if (overrideTrigger != null && !neverExit) 0.5 else Double.MAX_VALUE)
+                ),
+                if (neverExit) {
+                    runCommand {
+                        Intake.currentState = if (OI.driverController.leftTriggerAxis.deadband(0.25) == 0.0) Intake.State.OFF else Intake.State.INTAKE
+                    }
+                } else {
+                    runOnceCommand {}
+                }
             ),
-            if (overrideTrigger == null) {
+            if (overrideTrigger == null && !neverExit) {
                 runCommand(Turret) {
                     Turret.setRobotCentricSetpoint(Turret.closest90)
                 }
@@ -195,7 +210,9 @@ fun groundIntake(overrideTrigger: Double? = null): Command {
         )
     ).finallyRun {
         Intake.currentState = Intake.State.OFF
-        Extendavator.stow()
+        if (!neverExit) {
+            Extendavator.stow()
+        }
     }.onlyRunWhileFalse { Intake.hasPiece }
 }
 
@@ -262,9 +279,11 @@ enum class FlipDirection(val sign: Double) {
 }
 
 fun animateToPoseAndTurretCmd(pose: Pose, turretRobotCentricAngle: Angle) = animateToPoseAndTurretCmd(pose, { turretRobotCentricAngle })
+fun animateToPoseAndTurretCmd(pose: Pose, turretRobotCentricAngle: () -> Angle) = animateToPoseAndTurretCmd({ pose }, turretRobotCentricAngle)
 
-fun animateToPoseAndTurretCmd(pose: Pose, turretRobotCentricAngle: () -> Angle): Command = runCommand(Extendavator, Turret) {
+fun animateToPoseAndTurretCmd(pose: () -> Pose, turretRobotCentricAngle: () -> Angle): Command = runCommand(Extendavator, Turret) {
     val turretRobotCentricAngle = turretRobotCentricAngle()
+    val pose = pose()
     val maxTime = Extendavator.calculateAnimationTimeWithTurret(pose, turretRobotCentricAngle)
     goToPoseWithTime(pose, maxTime)
     Turret.goToRobotCentricAngleWithTime(turretRobotCentricAngle, maxTime)
@@ -284,3 +303,63 @@ fun bunnyIntake() = parallelCommand(
         Intake.currentState = Intake.State.INTAKE
     }.onlyRunWhileTrue { !Intake.hasPiece }.finallyRun { Intake.currentState = Intake.State.OFF }
 )
+
+fun gamebreaker(corner: GamebreakerCorner): Command {
+    var towerID = if (corner == GamebreakerCorner.LEFT) {
+        if (isRedAlliance) 6 else 2
+    } else {
+        if (isRedAlliance) 4 else 8
+    }
+    var scoreAngle = 0.0.degrees
+    var gamebreakerAngle = 160.0.degrees
+    return sequenceCommand(
+        runOnceCommand {
+            println("Gamebreaker $corner")
+            towerID = if (corner == GamebreakerCorner.LEFT) {
+                if (isRedAlliance) 6 else 2
+            } else {
+                if (isRedAlliance) 4 else 8
+            }
+            Drive.xPose()
+        },
+        parallelCommand(
+            runCommand(Turret) {
+                gamebreakerAngle = 160.0.degrees * if (corner == GamebreakerCorner.RIGHT) -1.0 else 1.0
+                gamebreakerAngle *= if (isRedAlliance) -1.0 else 1.0
+                scoreAngle = Turret.closest90 + 180.0.degrees
+                Turret.setFieldCentricSetpoint(gamebreakerAngle)
+            },
+            groundIntake(null, true)
+        ).onlyRunWhileTrue { !Intake.hasPiece }.finallyRun { println("Intake piece") },
+        Extendavator.animateToPoseCmd({
+            val pose = Pose.generateScorePoseForTower(towerID, Extendavator.MIN_EXTENSION_DIST)
+            pose.copy(pivotAngle = Pose.DRIVE.pivotAngle)
+        }).finallyRun { println("Elevator up") },
+        runCommand(Turret) {
+            Turret.setRobotCentricSetpoint(scoreAngle)
+        }.until { Turret.atSetpoint }.finallyRun { println("Turret Rotate") },
+        parallelCommand(
+            Extendavator.animateToPoseCmd {
+                val pose = Pose.generateScorePoseForTower(towerID, 29.0.inches)
+                pose.copy(pivotAngle = 0.0.degrees)
+            },
+            runCommand(Turret) {
+                Turret.setRobotCentricSetpoint(scoreAngle)
+            }.until { Turret.atSetpoint && Extendavator.atSetpoint }
+        ).finallyRun { println("Score Pose") },
+        deadlineCommand(
+            score({ FieldManager.getTowerFromID(towerID)}, true),
+            runCommand(Turret) {
+                Turret.setRobotCentricSetpoint(scoreAngle)
+            }
+        ).finallyRun { println("Scored") },
+        runCommand(Turret) {
+            Turret.setRobotCentricSetpoint(gamebreakerAngle)
+        }.until { Turret.atSetpoint }.finallyRun { println("Rotate back") },
+    ).repeatedly()
+}
+
+enum class GamebreakerCorner {
+    LEFT,
+    RIGHT
+}

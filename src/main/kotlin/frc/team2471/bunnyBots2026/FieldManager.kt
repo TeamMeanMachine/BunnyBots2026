@@ -113,6 +113,9 @@ object FieldManager: SubsystemBase() {
     fun getClosestTowerPose(pose: Pose2d): Translation2d {
         return getClosestTower(pose).pose
     }
+    fun getTowerFromID(towerID: Int): Tower {
+        return allTowers[towerID] ?: Tower(0, Translation2d())
+    }
 
 
     fun createComponentArray(turretAngle: Angle, carriageHeight: Distance, extensionDistance: Distance, wristAngle: Angle): Array<Pose3d> {

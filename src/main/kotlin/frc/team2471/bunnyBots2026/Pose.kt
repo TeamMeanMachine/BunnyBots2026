@@ -1,5 +1,6 @@
 package frc.team2471.bunnyBots2026
 
+import edu.wpi.first.math.geometry.Translation2d
 import edu.wpi.first.units.measure.Angle
 import edu.wpi.first.units.measure.Distance
 import org.team2471.frc.lib.units.absoluteValue
@@ -36,6 +37,10 @@ data class Pose(val elevatorHeight: Distance, val extensionDistance: Distance, v
 
         fun generateScorePoseForTower(tower: FieldManager.Tower, distance: Distance = SCORE_BASE.extensionDistance): Pose {
             return Pose(SCORE_BASE.elevatorHeight + 1.3.inches * tower.stackSize.toDouble(), distance, SCORE_BASE.pivotAngle)
+        }
+
+        fun generateScorePoseForTower(towerID: Int, distance: Distance = SCORE_BASE.extensionDistance): Pose {
+            return generateScorePoseForTower(FieldManager.allTowers[towerID] ?: FieldManager.Tower(0, Translation2d()), distance)
         }
     }
 
