@@ -20,11 +20,11 @@
  },
  "params":{
   "waypoints":[
-    {"x":{"exp":"scorePose.x", "val":4.4196}, "y":{"exp":"scorePose.y", "val":7.6174}, "heading":{"exp":"scorePose.heading", "val":0.0}, "intervals":38, "split":false, "fixTranslation":true, "fixHeading":true, "overrideIntervals":false},
+    {"x":{"exp":"scorePose.x", "val":4.4196}, "y":{"exp":"scorePose.y", "val":7.7952}, "heading":{"exp":"scorePose.heading", "val":0.0}, "intervals":38, "split":false, "fixTranslation":true, "fixHeading":true, "overrideIntervals":false},
     {"x":{"exp":"7.1119279861450195 m", "val":7.1119279861450195}, "y":{"exp":"5.956530570983887 m", "val":5.956530570983887}, "heading":{"exp":"-90 deg", "val":-1.5707963267948966}, "intervals":38, "split":true, "fixTranslation":true, "fixHeading":true, "overrideIntervals":false},
-    {"x":{"exp":"scorePose.x", "val":4.4196}, "y":{"exp":"scorePose.y", "val":7.6174}, "heading":{"exp":"scorePose.heading", "val":0.0}, "intervals":39, "split":true, "fixTranslation":true, "fixHeading":true, "overrideIntervals":false},
+    {"x":{"exp":"scorePose.x", "val":4.4196}, "y":{"exp":"scorePose.y", "val":7.7952}, "heading":{"exp":"scorePose.heading", "val":0.0}, "intervals":39, "split":true, "fixTranslation":true, "fixHeading":true, "overrideIntervals":false},
     {"x":{"exp":"7.458416938781738 m", "val":7.458416938781738}, "y":{"exp":"5.956530570983887 m", "val":5.956530570983887}, "heading":{"exp":"-90 deg", "val":-1.5707963267948966}, "intervals":39, "split":true, "fixTranslation":true, "fixHeading":true, "overrideIntervals":false},
-    {"x":{"exp":"scorePose.x", "val":4.4196}, "y":{"exp":"scorePose.y", "val":7.6174}, "heading":{"exp":"scorePose.heading", "val":0.0}, "intervals":40, "split":false, "fixTranslation":true, "fixHeading":true, "overrideIntervals":false}],
+    {"x":{"exp":"scorePose.x", "val":4.4196}, "y":{"exp":"scorePose.y", "val":7.7952}, "heading":{"exp":"scorePose.heading", "val":0.0}, "intervals":40, "split":false, "fixTranslation":true, "fixHeading":true, "overrideIntervals":false}],
   "constraints":[
     {"from":1, "to":null, "data":{"type":"StopPoint", "props":{}}, "enabled":true},
     {"from":"last", "to":null, "data":{"type":"StopPoint", "props":{}}, "enabled":true},

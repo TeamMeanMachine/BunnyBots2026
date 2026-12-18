@@ -181,11 +181,11 @@ object Extendavator: SubsystemBase("Extendavator") {
     val pivotError: Angle get() = pivotSetpoint - pivotAngle
 
     @get:AutoLogOutput(key = "Extendavator/elevatorAtSetpoint")
-    val elevatorAtSetpoint: Boolean get() = elevatorError.absoluteValue() < 1.0.inches
+    val elevatorAtSetpoint: Boolean get() = elevatorError.absoluteValue() < 2.0.inches
     @get:AutoLogOutput(key = "Extendavator/extensionAtSetpoint")
-    val extensionAtSetpoint: Boolean get() = extensionError.absoluteValue() < 1.0.inches
+    val extensionAtSetpoint: Boolean get() = extensionError.absoluteValue() < 1.5.inches
     @get:AutoLogOutput(key = "Extendavator/pivotAtSetpoint")
-    val pivotAtSetpoint: Boolean get() = pivotError.absoluteValue() < 3.0.degrees
+    val pivotAtSetpoint: Boolean get() = pivotError.absoluteValue() < 6.0.degrees
 
     @get:AutoLogOutput(key = "Extendavator/atSetpoint")
     val atSetpoint: Boolean get() = elevatorAtSetpoint && extensionAtSetpoint && pivotAtSetpoint

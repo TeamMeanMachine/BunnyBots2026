@@ -7,7 +7,10 @@ import edu.wpi.first.math.VecBuilder
 import edu.wpi.first.math.controller.PIDController
 import edu.wpi.first.math.geometry.Pose2d
 import edu.wpi.first.math.geometry.Rotation2d
+import edu.wpi.first.math.geometry.Rotation3d
+import edu.wpi.first.math.geometry.Transform3d
 import edu.wpi.first.math.geometry.Translation2d
+import edu.wpi.first.math.geometry.Translation3d
 import edu.wpi.first.math.interpolation.Interpolator
 import edu.wpi.first.math.interpolation.InverseInterpolator
 import edu.wpi.first.math.kinematics.ChassisSpeeds
@@ -38,6 +41,8 @@ import org.team2471.frc.lib.units.degrees
 import org.team2471.frc.lib.units.inches
 import org.team2471.frc.lib.math.DynamicInterpolatingTreeMap
 import org.team2471.frc.lib.math.findClosestPointOnCircle
+import org.team2471.frc.lib.units.asMeters
+import org.team2471.frc.lib.units.asRadians
 import org.team2471.frc.lib.units.asRadiansPerSecond
 import org.team2471.frc.lib.units.inchesPerSecond
 import org.team2471.frc.lib.units.metersPerSecondPerSecond
@@ -47,7 +52,9 @@ import org.team2471.frc.lib.util.angleTo
 import org.team2471.frc.lib.util.demoSpeed
 import org.team2471.frc.lib.util.isBlueAlliance
 import org.team2471.frc.lib.vision.Fiducial
+import org.team2471.frc.lib.vision.PipelineConfig
 import org.team2471.frc.lib.vision.QuixVisionCamera
+import org.team2471.frc.lib.vision.photonVision.PhotonVisionCamera
 import kotlin.math.absoluteValue
 
 
@@ -87,11 +94,40 @@ object Drive: SwerveDriveSubsystem(TunerConstants.drivetrainConstants, *TunerCon
         +y   o   -y
          *  back *
              -x      */
-//        PhotonVisionCamera("FrontLeft", Transform3d(Translation3d(-12.5.inches.asMeters, 13.1.inches.asMeters, 21.0.inches.asMeters), Rotation3d(0.0, -25.0.degrees.asRadians, 45.0.degrees.asRadians)), arrayOf(PipelineConfig())),
-//        PhotonVisionCamera("FrontRight", Transform3d(Translation3d(-12.5.inches.asMeters, -13.1.inches.asMeters, 21.0.inches.asMeters), Rotation3d(0.0, -25.0.degrees.asRadians, -45.0.degrees.asRadians)), arrayOf(PipelineConfig())),
-//        PhotonVisionCamera("BackLeft", Transform3d(Translation3d(-13.7.inches.asMeters, 10.7.inches.asMeters, 21.0.inches.asMeters), Rotation3d(0.0, -25.0.degrees.asRadians, 130.0.degrees.asRadians)), arrayOf(PipelineConfig())),
-//        PhotonVisionCamera("BackRight", Transform3d(Translation3d(-13.7.inches.asMeters, -10.7.inches.asMeters, 21.0.inches.asMeters), Rotation3d(0.0, -25.0.degrees.asRadians, -130.0.degrees.asRadians)), arrayOf(PipelineConfig())),
-    )
+        PhotonVisionCamera(
+            "FrontLeft",
+            Transform3d(
+                Translation3d(-8.191.inches.asMeters, 12.651.inches.asMeters, 6.49.inches.asMeters),
+                Rotation3d(0.0.degrees.asRadians, 22.0.degrees.asRadians, 30.4.degrees.asRadians)
+            ),
+            arrayOf(PipelineConfig())
+        ),
+        PhotonVisionCamera(
+            "FrontRight",
+            Transform3d(
+                Translation3d(-12.651.inches.asMeters, -8.191.inches.asMeters, 6.49.inches.asMeters),
+                Rotation3d(0.0.degrees.asRadians, 22.0.degrees.asRadians, 120.4.degrees.asRadians)
+            ),
+            arrayOf(PipelineConfig())
+        ),
+        PhotonVisionCamera(
+            "BackLeft",
+            Transform3d(
+                Translation3d(12.651.inches.asMeters, 8.191.inches.asMeters, 6.49.inches.asMeters),
+                Rotation3d(0.0.degrees.asRadians, 22.0.degrees.asRadians, -59.6.degrees.asRadians)
+            ),
+            arrayOf(PipelineConfig())
+        ),
+        PhotonVisionCamera(
+            "BackRight",
+            Transform3d(
+                Translation3d(8.191.inches.asMeters, -12.651.inches.asMeters, 6.49.inches.asMeters),
+                Rotation3d(0.0.degrees.asRadians, 22.0.degrees.asRadians, -149.6.degrees.asRadians)
+            ),
+            arrayOf(PipelineConfig())
+        ),
+
+        )
 
     val cameraDisconnected: Boolean
         get() {

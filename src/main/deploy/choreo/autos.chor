@@ -3,7 +3,15 @@
  "version":2,
  "type":"Swerve",
  "variables":{
-  "expressions":{},
+  "expressions":{
+   "intakeY":{
+    "dimension":"Length",
+    "var":{
+     "exp":"8.1 m - 18 in - 1.55 m",
+     "val":6.0927999999999995
+    }
+   }
+  },
   "poses":{
    "scorePose":{
     "x":{
@@ -11,8 +19,8 @@
      "val":4.4196
     },
     "y":{
-     "exp":"8.1 m - 19 in",
-     "val":7.6174
+     "exp":"8.1 m - 18 in + 0.5 ft",
+     "val":7.7952
     },
     "heading":{
      "exp":"0 rad",

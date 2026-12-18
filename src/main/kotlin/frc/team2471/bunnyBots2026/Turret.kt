@@ -55,7 +55,7 @@ object Turret: SubsystemBase("Turret") {
 
 
     const val MOTION_MAGIC_VEL = 100.0
-    const val MOTION_MAGIC_ACC = 5.0
+    const val MOTION_MAGIC_ACC = 15.0
 
     @get:AutoLogOutput(key = "Turret/robotCentricSetpoint")
     var robotCentricSetpoint = 0.0.degrees

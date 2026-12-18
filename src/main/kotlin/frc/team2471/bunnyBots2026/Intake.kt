@@ -28,7 +28,7 @@ object Intake: SubsystemBase("Intake") {
     var currentState = State.OFF
 
     @get:AutoLogOutput(key = "Intake/hasPiece")
-    val hasPiece: Boolean get() = pieceDistance < 0.29
+    val hasPiece: Boolean get() = pieceDistance < 0.28
 
     @get:AutoLogOutput(key = "Intake/pieceDistance")
     val pieceDistance: Double get() = canRange.distance.valueAsDouble

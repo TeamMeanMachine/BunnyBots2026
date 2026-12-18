@@ -312,50 +312,54 @@ fun gamebreaker(corner: GamebreakerCorner): Command {
     }
     var scoreAngle = 0.0.degrees
     var gamebreakerAngle = 160.0.degrees
-    return sequenceCommand(
-        runOnceCommand {
-            println("Gamebreaker $corner")
-            towerID = if (corner == GamebreakerCorner.LEFT) {
-                if (isRedAlliance) 6 else 2
-            } else {
-                if (isRedAlliance) 4 else 8
-            }
+    return parallelCommand(
+        sequenceCommand(
+            runOnceCommand {
+                println("Gamebreaker $corner")
+                towerID = if (corner == GamebreakerCorner.LEFT) {
+                    if (isRedAlliance) 6 else 2
+                } else {
+                    if (isRedAlliance) 4 else 8
+                }
+            },
+            parallelCommand(
+                runCommand(Turret) {
+                    gamebreakerAngle = 160.0.degrees * if (corner == GamebreakerCorner.RIGHT) -1.0 else 1.0
+                    gamebreakerAngle *= if (isRedAlliance) -1.0 else 1.0
+                    scoreAngle = Turret.closest90 + 180.0.degrees
+                    Turret.setFieldCentricSetpoint(gamebreakerAngle)
+                },
+                groundIntake(null, true)
+            ).onlyRunWhileTrue { !Intake.hasPiece }.finallyRun { println("Intake piece") },
+            Extendavator.animateToPoseCmd({
+                val pose = Pose.generateScorePoseForTower(towerID, Extendavator.MIN_EXTENSION_DIST)
+                pose.copy(pivotAngle = Pose.DRIVE.pivotAngle)
+            }).finallyRun { println("Elevator up") },
+            runCommand(Turret) {
+                Turret.setRobotCentricSetpoint(scoreAngle)
+            }.until { Turret.atSetpoint }.finallyRun { println("Turret Rotate") },
+            parallelCommand(
+                Extendavator.animateToPoseCmd {
+                    val pose = Pose.generateScorePoseForTower(towerID, 29.0.inches)
+                    pose.copy(pivotAngle = 0.0.degrees)
+                },
+                runCommand(Turret) {
+                    Turret.setRobotCentricSetpoint(scoreAngle)
+                }.until { Turret.atSetpoint && Extendavator.atSetpoint }
+            ).finallyRun { println("Score Pose") },
+            deadlineCommand(
+                score({ FieldManager.getTowerFromID(towerID)}, true),
+                runCommand(Turret) {
+                    Turret.setRobotCentricSetpoint(scoreAngle)
+                }
+            ).finallyRun { println("Scored") },
+            runCommand(Turret) {
+                Turret.setRobotCentricSetpoint(gamebreakerAngle)
+            }.until { Turret.atSetpoint }.finallyRun { println("Rotate back") },
+        ),
+        runCommand(Drive) {
             Drive.xPose()
-        },
-        parallelCommand(
-            runCommand(Turret) {
-                gamebreakerAngle = 160.0.degrees * if (corner == GamebreakerCorner.RIGHT) -1.0 else 1.0
-                gamebreakerAngle *= if (isRedAlliance) -1.0 else 1.0
-                scoreAngle = Turret.closest90 + 180.0.degrees
-                Turret.setFieldCentricSetpoint(gamebreakerAngle)
-            },
-            groundIntake(null, true)
-        ).onlyRunWhileTrue { !Intake.hasPiece }.finallyRun { println("Intake piece") },
-        Extendavator.animateToPoseCmd({
-            val pose = Pose.generateScorePoseForTower(towerID, Extendavator.MIN_EXTENSION_DIST)
-            pose.copy(pivotAngle = Pose.DRIVE.pivotAngle)
-        }).finallyRun { println("Elevator up") },
-        runCommand(Turret) {
-            Turret.setRobotCentricSetpoint(scoreAngle)
-        }.until { Turret.atSetpoint }.finallyRun { println("Turret Rotate") },
-        parallelCommand(
-            Extendavator.animateToPoseCmd {
-                val pose = Pose.generateScorePoseForTower(towerID, 29.0.inches)
-                pose.copy(pivotAngle = 0.0.degrees)
-            },
-            runCommand(Turret) {
-                Turret.setRobotCentricSetpoint(scoreAngle)
-            }.until { Turret.atSetpoint && Extendavator.atSetpoint }
-        ).finallyRun { println("Score Pose") },
-        deadlineCommand(
-            score({ FieldManager.getTowerFromID(towerID)}, true),
-            runCommand(Turret) {
-                Turret.setRobotCentricSetpoint(scoreAngle)
-            }
-        ).finallyRun { println("Scored") },
-        runCommand(Turret) {
-            Turret.setRobotCentricSetpoint(gamebreakerAngle)
-        }.until { Turret.atSetpoint }.finallyRun { println("Rotate back") },
+        }
     ).repeatedly()
 }
 
