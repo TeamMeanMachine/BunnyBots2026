@@ -197,6 +197,15 @@ object Robot : LoggedRobot() {
 
     /** Runs on alternate thread for loop times. Doesn't run sequential with rest of robot. Runs when robot is enabled */
     fun enabledInitAsync() {
+        if (DriverStation.isAutonomous()) {
+            if (!Intake.highCurrent) {
+                Intake.setHighCurrent()
+            }
+        } else {
+            if (Intake.highCurrent) {
+                Intake.setNormalCurrent()
+            }
+        }
         Drive.brakeMode()
     }
 

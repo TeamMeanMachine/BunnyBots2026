@@ -5,11 +5,14 @@ import com.ctre.phoenix6.hardware.CANrange
 import edu.wpi.first.math.system.plant.DCMotor
 import edu.wpi.first.wpilibj2.command.Command
 import edu.wpi.first.wpilibj2.command.SubsystemBase
+import kotlinx.coroutines.GlobalScope
+import kotlinx.coroutines.launch
 import org.littletonrobotics.junction.AutoLogOutput
 import org.team2471.frc.lib.control.commands.runCommand
 import org.team2471.frc.lib.hardware.ctre.applyConfiguration
 import org.team2471.frc.lib.hardware.ctre.brakeMode
 import org.team2471.frc.lib.hardware.ctre.currentLimits
+import org.team2471.frc.lib.hardware.ctre.modifyConfiguration
 import org.team2471.frc.lib.hardware.loggedMotors.LoggedTalonFX
 
 object Intake: SubsystemBase("Intake") {
@@ -41,6 +44,9 @@ object Intake: SubsystemBase("Intake") {
     @get:AutoLogOutput(key = "Intake/fault_DeviceTemp")
     val fault_DeviceTemp: Boolean get() = rollerMotor.fault_DeviceTemp.value
 
+    @get:AutoLogOutput(key = "Intake/highCurrent")
+    var highCurrent = false
+
     init {
         rollerMotor.applyConfiguration {
             currentLimits(2.0, 11.0, 0.5)
@@ -58,6 +64,24 @@ object Intake: SubsystemBase("Intake") {
         rollerMotor.configSim(DCMotor.getKrakenX44(1), 0.1)
 
         defaultCommand = defaultCmd()
+    }
+
+    fun setHighCurrent() {
+        GlobalScope.launch {
+            rollerMotor.modifyConfiguration {
+                currentLimits(5.0, 20.0, 0.5)
+            }
+        }
+        highCurrent = true
+    }
+
+    fun setNormalCurrent() {
+        GlobalScope.launch {
+            rollerMotor.modifyConfiguration {
+                currentLimits(2.0, 11.0, 0.5)
+            }
+        }
+        highCurrent = false
     }
 
     fun defaultCmd(): Command = runCommand(this) {
