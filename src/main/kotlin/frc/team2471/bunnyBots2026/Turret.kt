@@ -34,6 +34,7 @@ import org.team2471.frc.lib.units.rotations
 import org.team2471.frc.lib.units.rotationsPerSecond
 import org.team2471.frc.lib.units.rotationsPerSecondPerSecond
 import org.team2471.frc.lib.units.unWrap
+import org.team2471.frc.lib.units.wrap
 import org.team2471.frc.lib.util.angleTo
 import org.team2471.frc.lib.util.translation
 
@@ -93,7 +94,7 @@ object Turret: SubsystemBase("Turret") {
         }
 
     fun setFieldCentricSetpoint(angle: Angle) {
-        setRobotCentricSetpoint(angle - Drive.heading.measure)
+        setRobotCentricSetpoint((angle - Drive.heading.measure).wrap())
     }
 
     fun goToRobotCentricAngleWithTime(angle: Angle, time: Time) {
