@@ -83,8 +83,7 @@ object Turret: SubsystemBase("Turret") {
 
     val closest90: Angle
         get() {
-            val splitTurretPosition = robotCentricPosition + 45.0.degrees
-            return (splitTurretPosition.asDegrees - splitTurretPosition.asDegrees.mod(90.0)).degrees
+            return findClosest90(robotCentricSetpoint)
         }
 
     val closest45: Angle
@@ -165,6 +164,11 @@ object Turret: SubsystemBase("Turret") {
 
     fun zero() {
         turretMotor.setPosition(lampreyAngle)
+    }
+
+    fun findClosest90(angle: Angle): Angle {
+        val splitAngle = angle + 45.0.degrees
+        return (splitAngle.asDegrees - splitAngle.asDegrees.mod(90.0)).degrees
     }
 
 //    fun zeroWithButton(): Command {

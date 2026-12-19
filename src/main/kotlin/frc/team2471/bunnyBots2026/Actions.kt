@@ -24,6 +24,8 @@ import org.team2471.frc.lib.units.feet
 import org.team2471.frc.lib.units.inches
 import org.team2471.frc.lib.units.meters
 import org.team2471.frc.lib.util.isRedAlliance
+import org.team2471.frc.lib.util.translation
+import kotlin.math.absoluteValue
 
 // note: get closest tower will be inaccurate because no apriltags, and that could mess up cone counting
 fun aim(targetSupplier: () -> FieldManager.Tower = { FieldManager.closestTower }): Command {
@@ -304,29 +306,24 @@ fun bunnyIntake() = parallelCommand(
     }.onlyRunWhileTrue { !Intake.hasPiece }.finallyRun { Intake.currentState = Intake.State.OFF }
 )
 
-fun gamebreaker(corner: GamebreakerCorner): Command {
-    var towerID = if (corner == GamebreakerCorner.LEFT) {
-        if (isRedAlliance) 6 else 2
-    } else {
-        if (isRedAlliance) 4 else 8
-    }
+fun gamebreaker(): Command {
+    var towerID = if (isRedAlliance) 6 else 8
     var scoreAngle = 0.0.degrees
     var gamebreakerAngle = 160.0.degrees
     return parallelCommand(
         sequenceCommand(
             runOnceCommand {
-                println("Gamebreaker $corner")
-                towerID = if (corner == GamebreakerCorner.LEFT) {
-                    if (isRedAlliance) 6 else 2
-                } else {
-                    if (isRedAlliance) 4 else 8
-                }
+                println("Gamebreaker. isRed $isRedAlliance")
+                towerID = if (isRedAlliance) 6 else 8
             },
             parallelCommand(
                 runCommand(Turret) {
-                    gamebreakerAngle = 160.0.degrees * if (corner == GamebreakerCorner.RIGHT) -1.0 else 1.0
-                    gamebreakerAngle *= if (isRedAlliance) -1.0 else 1.0
-                    scoreAngle = Turret.closest90 + 180.0.degrees
+                    gamebreakerAngle = if (isRedAlliance) {
+                        160.0.degrees + 180.0.degrees
+                    } else {
+                        -160.0.degrees
+                    }
+                    scoreAngle = Turret.findClosest90(gamebreakerAngle - Drive.heading.measure) + 180.0.degrees
                     Turret.setFieldCentricSetpoint(gamebreakerAngle)
                 },
                 groundIntake(null, true)
@@ -358,7 +355,12 @@ fun gamebreaker(corner: GamebreakerCorner): Command {
             }.until { Turret.atSetpoint }.finallyRun { println("Rotate back") },
         ),
         runCommand(Drive) {
-            Drive.xPose()
+            val joystickPower = Drive.getJoystickPercentageSpeeds()
+            if (joystickPower.translation.norm > 0.01 || joystickPower.omegaRadiansPerSecond.absoluteValue > 0.01) {
+                Drive.drivePercentage(joystickPower)
+            } else {
+                Drive.xPose()
+            }
         }
     ).repeatedly()
 }
