@@ -35,12 +35,12 @@ data class Pose(val elevatorHeight: Distance, val extensionDistance: Distance, v
         val FLIP_FORWARD_MAX = Pose(0.6.inches, Extendavator.MAX_EXTENSION_DIST, -4.0.degrees)
         val FLIP_FORWARD_MIN = Pose(0.6.inches, Extendavator.MIN_EXTENSION_DIST, -4.0.degrees)
 
-        fun generateScorePoseForTower(tower: FieldManager.Tower, distance: Distance = SCORE_BASE.extensionDistance): Pose {
-            return Pose(SCORE_BASE.elevatorHeight + 1.3.inches * tower.stackSize.toDouble(), distance, SCORE_BASE.pivotAngle)
+        fun generateScorePoseForTower(tower: FieldManager.Tower, distance: Distance = SCORE_BASE.extensionDistance, elevatorOffset: Distance = if (Robot.isTeleop) 0.0.inches else 10.0.inches): Pose {
+            return Pose(SCORE_BASE.elevatorHeight + 1.3.inches * tower.stackSize.toDouble() + elevatorOffset, distance, SCORE_BASE.pivotAngle)
         }
 
-        fun generateScorePoseForTower(towerID: Int, distance: Distance = SCORE_BASE.extensionDistance): Pose {
-            return generateScorePoseForTower(FieldManager.allTowers[towerID] ?: FieldManager.Tower(0, Translation2d()), distance)
+        fun generateScorePoseForTower(towerID: Int, distance: Distance = SCORE_BASE.extensionDistance, elevatorOffset: Distance = if (Robot.isTeleop) 0.0.inches else 10.0.inches): Pose {
+            return generateScorePoseForTower(FieldManager.allTowers[towerID] ?: FieldManager.Tower(0, Translation2d()), distance, elevatorOffset)
         }
     }
 

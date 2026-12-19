@@ -43,7 +43,7 @@ fun aim(targetSupplier: () -> FieldManager.Tower = { FieldManager.closestTower }
                 if (Drive.useLimelights && limelightDistance != null) {
                     lastDistance = limelightDistance
                 } else if (Drive.useAprilTags && !Drive.allCamerasDisconnected) {
-                    lastDistance = Drive.localizer.pose.translation.getDistance(targetSupplier.invoke().pose).meters
+                    lastDistance = Drive.localizer.singleTagPose.translation.getDistance(targetSupplier.invoke().pose).meters
                 } else {
                     lastDistance = null
                 }
@@ -55,7 +55,7 @@ fun aim(targetSupplier: () -> FieldManager.Tower = { FieldManager.closestTower }
                 if (Drive.useLimelights && limelightDistance != null) {
                     lastDistance = limelightDistance
                 } else if (Drive.useAprilTags && !Drive.allCamerasDisconnected) {
-                    lastDistance = Drive.localizer.pose.translation.getDistance(targetSupplier.invoke().pose).meters
+                    lastDistance = Drive.localizer.singleTagPose.translation.getDistance(targetSupplier.invoke().pose).meters
                 }
 
                 val distance = lastDistance
@@ -150,7 +150,7 @@ fun score(towerSupplier: () -> FieldManager.Tower = { FieldManager.closestTower 
 }
 
 
-fun stowFromScore(goToStow: Boolean = true): Command = sequenceCommand(
+fun stowFromScore(goToStow: Boolean = true, snapTurret: Boolean = true): Command = sequenceCommand(
     Extendavator.animateToPoseCmd({
         Pose(
             Pose.current.elevatorHeight,
@@ -163,7 +163,9 @@ fun stowFromScore(goToStow: Boolean = true): Command = sequenceCommand(
         if (goToStow) {
             Extendavator.stow()
         }
-        Turret.setRobotCentricSetpoint(Turret.closest90)
+        if (snapTurret) {
+            Turret.setRobotCentricSetpoint(Turret.closest90)
+        }
     }
 )
 
@@ -215,7 +217,7 @@ fun groundIntake(overrideTrigger: Double? = null, neverExit: Boolean = false): C
         if (!neverExit) {
             Extendavator.stow()
         }
-    }.onlyRunWhileFalse { Intake.hasPiece }
+    }.onlyRunWhileFalse { if (Robot.isAutonomous) Intake.hasPieceDebounced else Intake.hasPiece }
 }
 
 fun flipCone(flipDirection: FlipDirection): Command {
@@ -279,6 +281,12 @@ enum class FlipDirection(val sign: Double) {
     LEFT(-1.0),
     FORWARD(0.0)
 }
+
+fun animateToPoseAndTurretGoToPoseCmd(pose: Pose, turretRobotCentricAngle: Angle) = runCommand(Extendavator, Turret) {
+    val maxTime = Extendavator.calculateAnimationTime(pose)
+    Extendavator.goToPoseWithTime(pose, maxTime)
+    Turret.setRobotCentricSetpoint(turretRobotCentricAngle)
+}.until { atSetpoint && Turret.atSetpoint }
 
 fun animateToPoseAndTurretCmd(pose: Pose, turretRobotCentricAngle: Angle) = animateToPoseAndTurretCmd(pose, { turretRobotCentricAngle })
 fun animateToPoseAndTurretCmd(pose: Pose, turretRobotCentricAngle: () -> Angle) = animateToPoseAndTurretCmd({ pose }, turretRobotCentricAngle)

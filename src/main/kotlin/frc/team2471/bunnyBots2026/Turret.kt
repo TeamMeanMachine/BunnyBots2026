@@ -30,6 +30,7 @@ import org.team2471.frc.lib.units.asRotations
 import org.team2471.frc.lib.units.asRotationsPerSecond
 import org.team2471.frc.lib.units.asRotationsPerSecondPerSecond
 import org.team2471.frc.lib.units.degrees
+import org.team2471.frc.lib.units.degreesPerSecond
 import org.team2471.frc.lib.units.rotations
 import org.team2471.frc.lib.units.rotationsPerSecond
 import org.team2471.frc.lib.units.rotationsPerSecondPerSecond
@@ -80,7 +81,7 @@ object Turret: SubsystemBase("Turret") {
     val error get() = robotCentricSetpoint - robotCentricPosition
 
     @get:AutoLogOutput(key = "Turret/atSetpoint")
-    val atSetpoint get() = error.absoluteValue() < 3.0.degrees
+    val atSetpoint get() = error.absoluteValue() < 3.0.degrees && fieldCentricVelocity.absoluteValue() < 15.0.degreesPerSecond
 
     val closest90: Angle
         get() {

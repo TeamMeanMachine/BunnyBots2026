@@ -4,18 +4,24 @@ import edu.wpi.first.math.geometry.Pose2d
 import edu.wpi.first.math.geometry.Rotation2d
 import edu.wpi.first.math.geometry.Transform2d
 import edu.wpi.first.math.geometry.Translation2d
+import edu.wpi.first.units.measure.Angle
 import edu.wpi.first.wpilibj2.command.Command
 import edu.wpi.first.wpilibj2.command.CommandScheduler
 import frc.team2471.bunnyBots2026.FieldManager.reflectAcrossField
 import frc.team2471.bunnyBots2026.tests.*
 import org.littletonrobotics.junction.networktables.LoggedDashboardChooser
 import org.team2471.frc.lib.control.Autonomi
+import org.team2471.frc.lib.control.commands.parallelCommand
 import org.team2471.frc.lib.control.commands.repeatingSequenceCommand
+import org.team2471.frc.lib.control.commands.runCommand
+import org.team2471.frc.lib.control.commands.runOnce
 import org.team2471.frc.lib.control.commands.runOnceCommand
 import org.team2471.frc.lib.control.commands.sequenceCommand
+import org.team2471.frc.lib.control.commands.waitCommand
 import org.team2471.frc.lib.swerve.mirrorY
 import org.team2471.frc.lib.units.degrees
 import org.team2471.frc.lib.units.feet
+import org.team2471.frc.lib.units.inches
 
 
 object Autonomous: Autonomi() {
@@ -36,11 +42,11 @@ object Autonomous: Autonomi() {
     override val autoChooser: LoggedDashboardChooser<AutoCommand?> =
         LoggedDashboardChooser<AutoCommand?>("Auto Chooser").apply {
             addOption("8 Foot Straight", AutoCommand(eightFootStraight()))
-            addOption("6x6 Square", AutoCommand(squarePathTest()))
-            addOption("Four Cone Left", AutoCommand(fourCone()))
-            addOption("Four Cone Right", AutoCommand(fourCone(true)))
-            addOption("Three Cone Left", AutoCommand(threeCone()))
-            addOption("Three Cone Right", AutoCommand(threeCone(true)))
+//            addOption("6x6 Square", AutoCommand(squarePathTest()))
+//            addOption("Four Cone Left", AutoCommand(fourCone(), { paths["FourCone"]!!.mirrorY(false).getInitialPose(Drive.flipChoreoPaths).get() })) // + IN_WALL_OFFSET }))
+//            addOption("Four Cone Right", AutoCommand(fourCone(true), { paths["FourCone"]!!.mirrorY(true).getInitialPose(Drive.flipChoreoPaths).get() })) // + IN_WALL_OFFSET }))
+            addOption("Three Cone Left", AutoCommand(threeCone(), { paths["ThreeCone"]!!.mirrorY(false).getInitialPose(Drive.flipChoreoPaths).get() })) // + IN_WALL_OFFSET }))
+            addOption("Three Cone Right", AutoCommand(threeCone(true), { paths["ThreeCone"]!!.mirrorY(true).getInitialPose(Drive.flipChoreoPaths).get() })) // + IN_WALL_OFFSET }))
         }
 
     /** Chooser for test commands */
@@ -75,52 +81,79 @@ object Autonomous: Autonomi() {
     }
 
 
+//    val IN_WALL_OFFSET = Transform2d(0.0.feet, -0.25.feet, Rotation2d.kZero) // need to flip if on other side
+
     fun fourCone(flipSide: Boolean = false): Command {
         val path = paths["FourCone"]!!.mirrorY(flipSide)
 
-        fun cycle(cycleIdx: Int, flipTurret: Boolean = true, resetOdometry: Boolean = false): Command = sequenceCommand(
-            runOnceCommand { if (cycleIdx != 0) Drive.pose = path.getSplit(2).get().getInitialPose(Drive.flipChoreoPaths).orElseThrow() + Transform2d(0.0.feet, -0.5.feet, Rotation2d.kZero) },
-            animateToPoseAndTurretCmd(Pose.generateScorePoseForTower(FieldManager.closestTower), if (flipTurret) 180.0.degrees else 0.0.degrees).withTimeout(1.0),
+        fun cycle(cycleIdx: Int, flipTurret: Boolean = true): Command = sequenceCommand(
+            animateToPoseAndTurretGoToPoseCmd(Pose.generateScorePoseForTower(FieldManager.closestTower, 29.0.inches).copy(pivotAngle = 0.0.degrees), if (flipTurret) 180.0.degrees else 0.0.degrees).withTimeout(1.0),
             score(forceScore = true),
-            runOnceCommand(Turret) { Turret.setFieldCentricSetpoint(if (flipSide) 90.0.degrees else -90.0.degrees)},
-            Drive.driveAlongChoreoPath(path.getSplit(cycleIdx * 2).get(), resetOdometry = resetOdometry),
+            runOnceCommand(Turret) { Turret.setRobotCentricSetpoint(if (flipSide) 90.0.degrees else -90.0.degrees) },
+//            parallelCommand(
+//                stowFromScore(snapTurret = false),
+            Drive.driveAlongChoreoPath(path.getSplit(cycleIdx * 2).get(), poseSupplier = { Drive.localizer.pose }),
+//            ),
             groundIntake(1.0),
-            Drive.driveAlongChoreoPath(path.getSplit(cycleIdx * 2 + 1).get())
+            Drive.driveAlongChoreoPath(path.getSplit(cycleIdx * 2 + 1).get(), poseSupplier = { Drive.localizer.pose })
         )
 
         return sequenceCommand(
-            runOnceCommand { Drive.pose = path.getSplit(0).get().getInitialPose(Drive.flipChoreoPaths).orElseThrow() + Transform2d(0.0.feet, -0.5.feet, Rotation2d.kZero) },
-            cycle(0, flipTurret = false, resetOdometry = false),
+            cycle(0, flipTurret = false),
             cycle(1),
             cycle(2),
-            animateToPoseAndTurretCmd(Pose.generateScorePoseForTower(FieldManager.closestTower), 180.0.degrees),
+            animateToPoseAndTurretGoToPoseCmd(Pose.generateScorePoseForTower(FieldManager.closestTower, 29.0.inches).copy(pivotAngle = 0.0.degrees), 180.0.degrees),
             score(forceScore = true),
-            stowFromScore()
+//            stowFromScore()
         )
     }
 
 
     fun threeCone(flipSide: Boolean = false): Command {
-        val path = paths["ThreeCone"]!!.mirrorY(flipSide)
+        val path = (if (flipSide) paths["ThreeConeRight"] else paths["ThreeConeLeft"])!!.mirrorY(flipSide)
 
-        fun cycle(cycleIdx: Int, flipTurret: Boolean = true, resetOdometry: Boolean = false): Command = sequenceCommand(
-            runOnceCommand { if (cycleIdx != 0) Drive.pose = path.getSplit(2).get().getInitialPose(Drive.flipChoreoPaths).orElseThrow() + Transform2d(0.0.feet, -0.5.feet, Rotation2d.kZero) },
-            animateToPoseAndTurretCmd(Pose.generateScorePoseForTower(FieldManager.closestTower), if (flipTurret) 180.0.degrees else 0.0.degrees).withTimeout(1.0),
+//        println("Path splits: ${path.splits()}}")
+
+        fun scorePoseCmd() = animateToPoseAndTurretGoToPoseCmd(Pose.generateScorePoseForTower(FieldManager.closestTower, 30.0.inches).copy(pivotAngle = 0.0.degrees), (if (flipSide) -180.0 else 172.0).degrees)
+
+        fun cycle(cycleIdx: Int, intakeTurretAngle: Angle = if (flipSide) 90.0.degrees else -90.0.degrees): Command = sequenceCommand(
+            scorePoseCmd(),
             score(forceScore = true),
-            runOnceCommand(Turret) { Turret.setFieldCentricSetpoint(if (flipSide) 90.0.degrees else -90.0.degrees)},
-            Drive.driveAlongChoreoPath(path.getSplit(cycleIdx * 2).get(), resetOdometry = resetOdometry),
+            runOnceCommand(Turret) { Turret.setRobotCentricSetpoint(intakeTurretAngle)},
+            parallelCommand(
+                Drive.driveAlongChoreoPath(path.getSplit(cycleIdx * 2 + 1).get(), poseSupplier = { Drive.pose }),
+                sequenceCommand(
+                    waitCommand(0.4),
+                    stowFromScore(snapTurret = false)
+                )
+            ),
             groundIntake(1.0),
-            Drive.driveAlongChoreoPath(path.getSplit(cycleIdx * 2 + 1).get())
+            parallelCommand(
+                Drive.driveAlongChoreoPath(path.getSplit(cycleIdx * 2 + 2).get(), poseSupplier = { Drive.pose }),
+                sequenceCommand(
+                    waitCommand(0.4),
+                    animateToPoseAndTurretGoToPoseCmd(Pose.generateScorePoseForTower(FieldManager.closestTower, 0.0.inches).copy(pivotAngle = Pose.DRIVE.pivotAngle), (if (flipSide) -180.0 else 172.0).degrees),
+                    scorePoseCmd()
+                )
+            )
         )
 
         return sequenceCommand(
-            runOnceCommand { Drive.pose = path.getSplit(0).get().getInitialPose(Drive.flipChoreoPaths).orElseThrow() + Transform2d(0.0.feet, -0.5.feet, Rotation2d.kZero) },
-            cycle(0, flipTurret = false, resetOdometry = false),
-            cycle(1),
-            animateToPoseAndTurretCmd(Pose.generateScorePoseForTower(FieldManager.closestTower), 180.0.degrees),
+//            runOnce {
+//                Drive.pose = path.getInitialPose(Drive.flipChoreoPaths).get()
+//            },
+            parallelCommand(
+                scorePoseCmd(),
+                Drive.driveAlongChoreoPath(path.getSplit(0).get(), poseSupplier = { Drive.pose })
+            ),
+            cycle(0),
+            cycle(1, 0.0.degrees),
+            scorePoseCmd(),
             score(forceScore = true),
-            stowFromScore(),
-            Drive.driveAlongChoreoPath(path.getSplit(5).get())
+            parallelCommand(
+                stowFromScore(),
+                Drive.driveAlongChoreoPath(path.getSplit(5).get(), poseSupplier = { Drive.pose })
+            )
         )
     }
 

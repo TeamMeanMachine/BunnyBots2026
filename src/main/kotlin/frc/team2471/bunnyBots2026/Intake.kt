@@ -2,6 +2,7 @@ package frc.team2471.bunnyBots2026
 
 import com.ctre.phoenix6.controls.DutyCycleOut
 import com.ctre.phoenix6.hardware.CANrange
+import edu.wpi.first.math.filter.Debouncer
 import edu.wpi.first.math.system.plant.DCMotor
 import edu.wpi.first.wpilibj2.command.Command
 import edu.wpi.first.wpilibj2.command.SubsystemBase
@@ -33,6 +34,11 @@ object Intake: SubsystemBase("Intake") {
     @get:AutoLogOutput(key = "Intake/hasPiece")
     val hasPiece: Boolean get() = pieceDistance < 0.28
 
+    val hasPieceDebouncer = Debouncer(0.25, Debouncer.DebounceType.kRising)
+
+    @get:AutoLogOutput(key = "Intake/hasPieceDebounced")
+    val hasPieceDebounced get() = hasPieceDebouncer.calculate(hasPiece)
+
     @get:AutoLogOutput(key = "Intake/pieceDistance")
     val pieceDistance: Double get() = canRange.distance.valueAsDouble
 
@@ -49,7 +55,7 @@ object Intake: SubsystemBase("Intake") {
 
     init {
         rollerMotor.applyConfiguration {
-            currentLimits(2.0, 11.0, 0.5)
+            currentLimits(5.0, 20.0, 0.5)
 //            statorCurrentLimit(30.0)
             brakeMode()
         }

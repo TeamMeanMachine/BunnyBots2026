@@ -97,37 +97,37 @@ object Drive: SwerveDriveSubsystem(TunerConstants.drivetrainConstants, *TunerCon
         PhotonVisionCamera(
             "FrontLeft",
             Transform3d(
-                Translation3d(-8.191.inches.asMeters, 12.651.inches.asMeters, 6.49.inches.asMeters),
-                Rotation3d(0.0.degrees.asRadians, 22.0.degrees.asRadians, 30.4.degrees.asRadians)
+                Translation3d(8.191.inches.asMeters, -12.651.inches.asMeters, 6.49.inches.asMeters),
+                Rotation3d(0.0.degrees.asRadians, -22.0.degrees.asRadians, 30.4.degrees.asRadians)
             ),
             arrayOf(PipelineConfig())
         ),
         PhotonVisionCamera(
             "FrontRight",
             Transform3d(
-                Translation3d(-12.651.inches.asMeters, -8.191.inches.asMeters, 6.49.inches.asMeters),
-                Rotation3d(0.0.degrees.asRadians, 22.0.degrees.asRadians, 120.4.degrees.asRadians)
+                Translation3d(12.651.inches.asMeters, 8.191.inches.asMeters, 6.49.inches.asMeters),
+                Rotation3d(0.0.degrees.asRadians, -22.0.degrees.asRadians, 120.4.degrees.asRadians)
             ),
             arrayOf(PipelineConfig())
         ),
         PhotonVisionCamera(
             "BackLeft",
             Transform3d(
-                Translation3d(12.651.inches.asMeters, 8.191.inches.asMeters, 6.49.inches.asMeters),
-                Rotation3d(0.0.degrees.asRadians, 22.0.degrees.asRadians, -59.6.degrees.asRadians)
+                Translation3d(-12.651.inches.asMeters, -8.191.inches.asMeters, 6.49.inches.asMeters),
+                Rotation3d(0.0.degrees.asRadians, -22.0.degrees.asRadians, -59.6.degrees.asRadians)
             ),
             arrayOf(PipelineConfig())
         ),
         PhotonVisionCamera(
             "BackRight",
             Transform3d(
-                Translation3d(8.191.inches.asMeters, -12.651.inches.asMeters, 6.49.inches.asMeters),
-                Rotation3d(0.0.degrees.asRadians, 22.0.degrees.asRadians, -149.6.degrees.asRadians)
+                Translation3d(-8.191.inches.asMeters, 12.651.inches.asMeters, 6.49.inches.asMeters),
+                Rotation3d(0.0.degrees.asRadians, -22.0.degrees.asRadians, -149.6.degrees.asRadians)
             ),
             arrayOf(PipelineConfig())
         ),
 
-        )
+    )
 
     val cameraDisconnected: Boolean
         get() {
@@ -186,7 +186,7 @@ object Drive: SwerveDriveSubsystem(TunerConstants.drivetrainConstants, *TunerCon
         println("max acceleration ${TunerConstants.kMaxAcceleration.asMetersPerSecondPerSecond}")
 
         localizer.trackAllTags()
-        localizer.disableSingleTagCalculation() // for loop times and we dont use it in 2026
+//        localizer.disableSingleTagCalculation() // for loop times and we dont use it in 2026
 
         finalInitialization()
     }
