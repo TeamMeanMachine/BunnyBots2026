@@ -45,8 +45,8 @@ object Autonomous: Autonomi() {
 //            addOption("6x6 Square", AutoCommand(squarePathTest()))
 //            addOption("Four Cone Left", AutoCommand(fourCone(), { paths["FourCone"]!!.mirrorY(false).getInitialPose(Drive.flipChoreoPaths).get() })) // + IN_WALL_OFFSET }))
 //            addOption("Four Cone Right", AutoCommand(fourCone(true), { paths["FourCone"]!!.mirrorY(true).getInitialPose(Drive.flipChoreoPaths).get() })) // + IN_WALL_OFFSET }))
-            addOption("Three Cone Left", AutoCommand(threeCone(), { paths["ThreeCone"]!!.mirrorY(false).getInitialPose(Drive.flipChoreoPaths).get() })) // + IN_WALL_OFFSET }))
-            addOption("Three Cone Right", AutoCommand(threeCone(true), { paths["ThreeCone"]!!.mirrorY(true).getInitialPose(Drive.flipChoreoPaths).get() })) // + IN_WALL_OFFSET }))
+            addOption("Three Cone Left", AutoCommand(threeCone(), { paths["ThreeConeLeft"]!!.mirrorY(false).getInitialPose(Drive.flipChoreoPaths).get() })) // + IN_WALL_OFFSET }))
+            addOption("Three Cone Right", AutoCommand(threeCone(true), { paths["ThreeConeRight"]!!.mirrorY(true).getInitialPose(Drive.flipChoreoPaths).get() })) // + IN_WALL_OFFSET }))
         }
 
     /** Chooser for test commands */

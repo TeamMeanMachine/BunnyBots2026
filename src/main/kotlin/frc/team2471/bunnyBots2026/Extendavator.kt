@@ -36,6 +36,7 @@ import org.team2471.frc.lib.hardware.ctre.sensorToMechanismRatio
 import org.team2471.frc.lib.hardware.loggedMotors.LoggedTalonFX
 import org.team2471.frc.lib.math.square
 import org.team2471.frc.lib.units.absoluteValue
+import org.team2471.frc.lib.units.asDegrees
 import org.team2471.frc.lib.units.asInches
 import org.team2471.frc.lib.units.asInchesPerSecond
 import org.team2471.frc.lib.units.asInchesPerSecondPerSecond
@@ -59,6 +60,7 @@ object Extendavator: SubsystemBase("Extendavator") {
     val table = NetworkTableInstance.getDefault().getTable("Extendavator")
 
     val pivotAccelerationFFEntry = table.getEntry("pivotAccelerationFF")
+    val gamebreakerOffsetEntry = table.getEntry("gameBreakerOffset")
 
     val elevatorMotor = LoggedTalonFX(Talons.ELEVATOR_0, CANivores.ELEVATOR_CAN)
     val extensionMotor = LoggedTalonFX(Talons.EXTENSION, CANivores.ELEVATOR_CAN)
@@ -156,6 +158,8 @@ object Extendavator: SubsystemBase("Extendavator") {
     val pivotFF get() = pivotAccelFFFactor * (extensionVelocity.asInchesPerSecond * -sin(pivotAngle) + elevatorVelocity.asInchesPerSecond * cos(pivotAngle))
     val pivotAccelFFFactor get() = pivotAccelerationFFEntry.getDouble(0.0)
 
+    val gamebreakerOffset get() = gamebreakerOffsetEntry.getDouble(10.0).degrees
+
     @get:AutoLogOutput(key = "Extendavator/disableExtendavator")
     var disableExtendavator = false
 
@@ -219,6 +223,11 @@ object Extendavator: SubsystemBase("Extendavator") {
         if (!pivotAccelerationFFEntry.exists()) {
             pivotAccelerationFFEntry.setDouble(pivotAccelFFFactor)
             pivotAccelerationFFEntry.setPersistent()
+        }
+
+        if (!gamebreakerOffsetEntry.exists()) {
+            gamebreakerOffsetEntry.setDouble(gamebreakerOffset.asDegrees)
+            gamebreakerOffsetEntry.setPersistent()
         }
 
         elevatorMotor.applyConfiguration {

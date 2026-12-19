@@ -43,7 +43,7 @@ fun aim(targetSupplier: () -> FieldManager.Tower = { FieldManager.closestTower }
                 if (Drive.useLimelights && limelightDistance != null) {
                     lastDistance = limelightDistance
                 } else if (Drive.useAprilTags && !Drive.allCamerasDisconnected) {
-                    lastDistance = Drive.localizer.singleTagPose.translation.getDistance(targetSupplier.invoke().pose).meters
+                    lastDistance = Drive.localizer.pose.translation.getDistance(targetSupplier.invoke().pose).meters
                 } else {
                     lastDistance = null
                 }
@@ -55,7 +55,7 @@ fun aim(targetSupplier: () -> FieldManager.Tower = { FieldManager.closestTower }
                 if (Drive.useLimelights && limelightDistance != null) {
                     lastDistance = limelightDistance
                 } else if (Drive.useAprilTags && !Drive.allCamerasDisconnected) {
-                    lastDistance = Drive.localizer.singleTagPose.translation.getDistance(targetSupplier.invoke().pose).meters
+                    lastDistance = Drive.localizer.pose.translation.getDistance(targetSupplier.invoke().pose).meters
                 }
 
                 val distance = lastDistance
@@ -75,7 +75,7 @@ fun aim(targetSupplier: () -> FieldManager.Tower = { FieldManager.closestTower }
 
 fun staticAim(): Command = parallelCommand(
     runCommand(Extendavator) {
-        Extendavator.goToPose(Pose.generateScorePoseForTower(FieldManager.closestTower, Extendavator.MIN_EXTENSION_DIST))
+        Extendavator.goToPose(Pose.generateScorePoseForTower(FieldManager.closestTower, 30.0.inches).copy(pivotAngle = 0.0.degrees))
     },
     runCommand(Turret) {
         Turret.setRobotCentricSetpoint(Turret.closest90)
@@ -301,9 +301,10 @@ fun animateToPoseAndTurretCmd(pose: () -> Pose, turretRobotCentricAngle: () -> A
 
 
 fun turretSnapJoystickClosest45() = runCommand(Turret) {
-    val rightStickAngle = Rotation2d(OI.driverController.rightX, -OI.driverController.rightY).measure
+    val rightStickAngle = Rotation2d(OI.driverController.rightX, -OI.driverController.rightY).measure * if (isRedAlliance) -1.0 else 1.0
     val robotCentricSetpointAngle = rightStickAngle - Drive.heading.measure - 90.0.degrees
     val splitPosition = robotCentricSetpointAngle + 45.0.degrees
+
     Turret.setRobotCentricSetpoint((splitPosition.asDegrees - splitPosition.asDegrees.mod(90.0)).degrees)
 }
 
@@ -327,11 +328,11 @@ fun gamebreaker(): Command {
             parallelCommand(
                 runCommand(Turret) {
                     gamebreakerAngle = if (isRedAlliance) {
-                        160.0.degrees
+                        -20.0.degrees
                     } else {
                         -160.0.degrees
                     }
-                    scoreAngle = Turret.findClosest90(gamebreakerAngle - Drive.heading.measure) + 180.0.degrees
+                    scoreAngle = Turret.findClosest90(gamebreakerAngle - Drive.heading.measure) + 180.0.degrees + Extendavator.gamebreakerOffset
                     Turret.setFieldCentricSetpoint(gamebreakerAngle)
                 },
                 groundIntake(null, true)

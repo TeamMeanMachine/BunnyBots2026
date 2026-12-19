@@ -82,12 +82,13 @@ object Intake: SubsystemBase("Intake") {
     }
 
     fun setNormalCurrent() {
-        GlobalScope.launch {
-            rollerMotor.modifyConfiguration {
-                currentLimits(2.0, 11.0, 0.5)
-            }
-        }
-        highCurrent = false
+//        GlobalScope.launch {
+//            rollerMotor.modifyConfiguration {
+//                currentLimits(2.0, 11.0, 0.5)
+//            }
+//        }
+//        highCurrent = false
+        setHighCurrent()
     }
 
     fun defaultCmd(): Command = runCommand(this) {

@@ -186,6 +186,7 @@ object Drive: SwerveDriveSubsystem(TunerConstants.drivetrainConstants, *TunerCon
         println("max acceleration ${TunerConstants.kMaxAcceleration.asMetersPerSecondPerSecond}")
 
         localizer.trackAllTags()
+        localizer.setSingleTagTagsToTrack(*Fiducial.constructFiducialList(FieldManager.allAprilTags.filter { it.ID <= 7 }))
 //        localizer.disableSingleTagCalculation() // for loop times and we dont use it in 2026
 
         finalInitialization()
