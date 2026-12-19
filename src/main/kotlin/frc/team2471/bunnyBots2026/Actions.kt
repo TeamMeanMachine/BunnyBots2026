@@ -319,7 +319,7 @@ fun gamebreaker(): Command {
             parallelCommand(
                 runCommand(Turret) {
                     gamebreakerAngle = if (isRedAlliance) {
-                        -20.0.degrees
+                        160.0.degrees
                     } else {
                         -160.0.degrees
                     }
