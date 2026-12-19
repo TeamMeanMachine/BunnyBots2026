@@ -319,7 +319,7 @@ fun gamebreaker(): Command {
             parallelCommand(
                 runCommand(Turret) {
                     gamebreakerAngle = if (isRedAlliance) {
-                        160.0.degrees + 180.0.degrees
+                        -20.0.degrees
                     } else {
                         -160.0.degrees
                     }
@@ -353,7 +353,7 @@ fun gamebreaker(): Command {
             runCommand(Turret) {
                 Turret.setRobotCentricSetpoint(gamebreakerAngle)
             }.until { Turret.atSetpoint }.finallyRun { println("Rotate back") },
-        ),
+        ).repeatedly(),
         runCommand(Drive) {
             val joystickPower = Drive.getJoystickPercentageSpeeds()
             if (joystickPower.translation.norm > 0.01 || joystickPower.omegaRadiansPerSecond.absoluteValue > 0.01) {
@@ -362,7 +362,7 @@ fun gamebreaker(): Command {
                 Drive.xPose()
             }
         }
-    ).repeatedly()
+    )
 }
 
 enum class GamebreakerCorner {
