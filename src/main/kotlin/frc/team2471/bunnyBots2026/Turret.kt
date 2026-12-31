@@ -9,6 +9,7 @@ import org.littletonrobotics.junction.Logger
 import org.team2471.frc.lib.commands.PeriodicMechanism
 import org.team2471.frc.lib.commands.command
 import org.team2471.frc.lib.commands.onExit
+import org.team2471.frc.lib.commands.periodic
 import org.team2471.frc.lib.hardware.ctre.applyConfiguration
 import org.team2471.frc.lib.hardware.ctre.brakeMode
 import org.team2471.frc.lib.hardware.ctre.currentLimits
@@ -133,29 +134,31 @@ object Turret: PeriodicMechanism {
     }
 
     fun pointTowardsTower(towerSupplier: () -> FieldManager.Tower) = command("pointTowardsTower") {
-        val aprilTagAngle = Drive.localizer.pose.translation.angleTo(towerSupplier().pose)
-        var limelightAngle: Angle? = null
-        if (Drive.useLimelights) {
-            if (Vision.seesConeDebounced) {
-                Vision.setPipelinesStereo()
-                val angle: Angle? = Vision.averageYawToTarget
-                if (angle != null) {
-                    println("Has target")
-                    limelightAngle = robotCentricPosition + angle + Drive.heading.measure
+        periodic {
+            val aprilTagAngle = Drive.localizer.pose.translation.angleTo(towerSupplier().pose)
+            var limelightAngle: Angle? = null
+            if (Drive.useLimelights) {
+                if (Vision.seesConeDebounced) {
+                    Vision.setPipelinesStereo()
+                    val angle: Angle? = Vision.averageYawToTarget
+                    if (angle != null) {
+                        println("Has target")
+                        limelightAngle = robotCentricPosition + angle + Drive.heading.measure
+                    }
+                } else {
+                    println("No target")
+                    Vision.setPipelinesCycle()
                 }
-            } else {
-                println("No target")
-                Vision.setPipelinesCycle()
             }
-        }
 
-        if (limelightAngle != null && (!Drive.useAprilTags || Drive.allCamerasDisconnected || (limelightAngle - aprilTagAngle).absoluteValue() < 10.0.degrees)) {
-            // Looking at selected tower
-            setFieldCentricSetpoint(limelightAngle)
-        } else if (!Drive.allCamerasDisconnected && Drive.useAprilTags) {
-            setFieldCentricSetpoint(aprilTagAngle)
-        } else {
-            pointTowardDriveTranslation()
+            if (limelightAngle != null && (!Drive.useAprilTags || Drive.allCamerasDisconnected || (limelightAngle - aprilTagAngle).absoluteValue() < 10.0.degrees)) {
+                // Looking at selected tower
+                setFieldCentricSetpoint(limelightAngle)
+            } else if (!Drive.allCamerasDisconnected && Drive.useAprilTags) {
+                setFieldCentricSetpoint(aprilTagAngle)
+            } else {
+                pointTowardDriveTranslation()
+            }
         }
     }.onExit { Vision.setPipelinesCycle() }
 

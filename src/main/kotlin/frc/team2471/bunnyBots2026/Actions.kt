@@ -6,10 +6,13 @@ import org.team2471.frc.lib.commands.command
 import org.team2471.frc.lib.commands.onExit
 import org.team2471.frc.lib.commands.onlyWhile
 import org.team2471.frc.lib.commands.parallel
+import org.team2471.frc.lib.commands.parallelAny
 import org.team2471.frc.lib.commands.periodic
+import org.team2471.frc.lib.commands.periodicTimeout
 import org.team2471.frc.lib.commands.unaryPlus
 import org.team2471.frc.lib.control.setRumble
 import org.team2471.frc.lib.environment.isRedAlliance
+import org.team2471.frc.lib.math.deadband
 import org.team2471.frc.lib.units.absoluteValue
 import org.team2471.frc.lib.units.asDegrees
 import org.team2471.frc.lib.units.degrees
@@ -17,6 +20,7 @@ import org.team2471.frc.lib.units.feet
 import org.team2471.frc.lib.units.inches
 import org.team2471.frc.lib.units.meters
 import org.wpilib.command3.Command
+import org.wpilib.command3.Command.race
 import org.wpilib.math.geometry.Rotation2d
 import org.wpilib.units.measure.Angle
 import org.wpilib.units.measure.Distance
@@ -165,112 +169,98 @@ fun stowFromScore(goToStow: Boolean = true, snapTurret: Boolean = true): Command
 }
 
 
-fun groundIntake(overrideTrigger: Double? = null, neverExit: Boolean = false): Command { // TODO: CODE
-//    return sequenceCommand(
-//        deadlineCommand(
-//            sequenceCommand(
-//                parallelCommand(
-//                    Extendavator.animateToPoseCmd(Pose.INTAKE_MIN),
-//                    runOnceCommand {
-//                        println("Ground Intake")
-//                        Intake.currentState = Intake.State.INTAKE
-//                    }
-//                ),
-//                deadlineCommand(
-//                    runCommand(Extendavator) {
-//                        var startingIntakePose = Pose.INTAKE_MIN
-//                        val endingIntakePose = Pose.INTAKE_MAX
-//                        val difference = endingIntakePose - startingIntakePose
-//                        val trigger = overrideTrigger ?: OI.driverController.leftTriggerAxis.deadband(0.25)
-//                        if (neverExit && trigger == 0.0) {
-//                            startingIntakePose = startingIntakePose.copy(extensionDistance = Extendavator.MIN_EXTENSION_DIST)
-//                        }
-//                        val intakePose = startingIntakePose + difference * trigger
-//
-//                        Extendavator.goToPose(intakePose)
-//                        Intake.currentState = Intake.State.INTAKE
-//                    }.withTimeout(if (overrideTrigger != null && !neverExit) 0.5 else Double.MAX_VALUE)
-//                ),
-//                if (neverExit) {
-//                    runCommand {
-//                        Intake.currentState = if (OI.driverController.leftTriggerAxis.deadband(0.25) == 0.0) Intake.State.OFF else Intake.State.INTAKE
-//                    }
-//                } else {
-//                    runOnceCommand {}
-//                }
-//            ),
-//            if (overrideTrigger == null && !neverExit) {
-//                runCommand(Turret) {
-//                    Turret.setRobotCentricSetpoint(Turret.closest90)
-//                }
-//            } else {
-//                runOnceCommand {}
-//            }
-//        )
-//    ).finallyRun {
-//        Intake.currentState = Intake.State.OFF
-//        if (!neverExit) {
-//            Extendavator.stow()
-//        }
-//    }.onlyRunWhileFalse { if (Robot.isAutonomous) Intake.hasPieceDebounced else Intake.hasPiece }
-    return command("sdf") {}
-}
+fun groundIntake(overrideTrigger: Double? = null, neverExit: Boolean = false) = command("Ground Intake", Turret) {
+    parallelAny({
+        parallel({
+            +Extendavator.animateToPoseCmd(Pose.INTAKE_MIN)
+        }, {
+            println("Ground Intake")
+            Intake.currentState = Intake.State.INTAKE
+        })
+        periodicTimeout(if (overrideTrigger != null && !neverExit) 0.5 else Double.MAX_VALUE) {
+            var startingIntakePose = Pose.INTAKE_MIN
+            val endingIntakePose = Pose.INTAKE_MAX
+            val difference = endingIntakePose - startingIntakePose
+            val trigger = overrideTrigger ?: OI.driverController.leftTrigger.deadband(0.25)
+            if (neverExit && trigger == 0.0) {
+                startingIntakePose = startingIntakePose.copy(extensionDistance = Extendavator.MIN_EXTENSION_DIST)
+            }
+            val intakePose = startingIntakePose + difference * trigger
 
-fun flipCone(flipDirection: FlipDirection): Command { // TODO: CODE
-//    var startingTurretAngle = Turret.robotCentricPosition
-//    var closest90 = Turret.robotCentricPosition
-//    var doingForwardFlip = false
-//    return sequenceCommand(
-//        runOnceCommand(Turret) {
-//            startingTurretAngle = Turret.robotCentricPosition
-//            doingForwardFlip = flipDirection == FlipDirection.FORWARD
-//            println("Flipping cone ${flipDirection.name}")
-//        },
-//        parallelCommand(
-//            runCommand(Turret) {
-//                val splitTurretPosition = startingTurretAngle + 45.0.degrees
-//                closest90 = (splitTurretPosition.asDegrees - splitTurretPosition.asDegrees.mod(90.0)).degrees
-//                Turret.setRobotCentricSetpoint(closest90)
-//            }.until { Turret.atSetpoint },
-//            sequenceCommand(
-//                Extendavator.animateToPoseCmd(Pose.DRIVE),
-//            )
-//        ),
-//        if (flipDirection != FlipDirection.FORWARD) {
-//            sequenceCommand( // LEFT or RIGHT flip-
-//                Extendavator.animateToPoseCmd(Pose.FLIP_START),
-//                animateToPoseAndTurretCmd(Pose.FLIP_END, { closest90 + 30.0.degrees * flipDirection.sign }),
-//                Extendavator.animateToPoseCmd(Pose.DRIVE),
-//                runCommand(Turret) {
-//                    Turret.setRobotCentricSetpoint(closest90 + 15.0.degrees * flipDirection.sign)
-//                }.until { Turret.atSetpoint },
-//            )
-//        } else { // FORWARD flip
-//            deadlineCommand(
-//                sequenceCommand(
-//                    Extendavator.animateToPoseCmd(Pose.FLIP_FORWARD_SETUP),
-//                    Extendavator.animateToPoseCmd(Pose.FLIP_FORWARD_SETUP_TWO),
-//                    Extendavator.animateToPoseCmd(Pose.FLIP_FORWARD_MAX),
-//                    Extendavator.animateToPoseCmd(Pose.FLIP_FORWARD_MIN),
-//                ),
-//                runCommand(Turret) {
-//                    Turret.setRobotCentricSetpoint(closest90)
-//                }
-//            )
-//        },
-//        deadlineCommand(
-//            groundIntake(if (flipDirection == FlipDirection.FORWARD) 1.0 else 0.75),
-//            runCommand(Turret) {
-//                doingForwardFlip = false
-//                Turret.setRobotCentricSetpoint(closest90 + 15.0.degrees * flipDirection.sign)
-//            }
-//        ),
-//    ).finallyRun {
-//        Turret.setRobotCentricSetpoint(closest90)
-//        Extendavator.stow()
-//        doingForwardFlip = false
-//    }.onlyRunWhileFalse { Intake.hasPiece && !doingForwardFlip }
-    return command("aslkdfjaslkdjf") {}
+            Extendavator.goToPose(intakePose)
+            Intake.currentState = Intake.State.INTAKE
+        }
+        if (neverExit) {
+            periodic {
+                Intake.currentState = if (OI.driverController.leftTrigger.deadband(0.25) == 0.0) Intake.State.OFF else Intake.State.INTAKE
+            }
+        }
+    }, {
+        if (overrideTrigger == null && !neverExit) {
+            periodic {
+                Turret.setRobotCentricSetpoint(Turret.closest90)
+            }
+        }
+    })
+}.onExit {
+    Intake.currentState = Intake.State.OFF
+    if (!neverExit) {
+        Extendavator.stow()
+    }
+}.onlyWhile { if (Robot.isAutonomous) !Intake.hasPieceDebounced else !Intake.hasPiece }
+
+fun flipCone(flipDirection: FlipDirection): Command {
+    var startingTurretAngle = Turret.robotCentricPosition
+    var closest90 = Turret.robotCentricPosition
+    var doingForwardFlip = false
+    return command("Flip Cone", Turret, Extendavator) {
+        startingTurretAngle = Turret.robotCentricPosition
+        doingForwardFlip = flipDirection == FlipDirection.FORWARD
+        println("Flipping cone ${flipDirection.name}")
+        parallel({
+            periodic {
+                val splitTurretPosition = startingTurretAngle + 45.0.degrees
+                closest90 = (splitTurretPosition.asDegrees - splitTurretPosition.asDegrees.mod(90.0)).degrees
+                Turret.setRobotCentricSetpoint(closest90)
+                if (Turret.atSetpoint) this.stop()
+            }
+        }, {
+            +Extendavator.animateToPoseCmd(Pose.DRIVE)
+        })
+        if (flipDirection != FlipDirection.FORWARD) {
+            // LEFT or RIGHT flip
+            +Extendavator.animateToPoseCmd(Pose.FLIP_START)
+            +animateToPoseAndTurretCmd(Pose.FLIP_END, { closest90 + 30.0.degrees * flipDirection.sign })
+            +Extendavator.animateToPoseCmd(Pose.DRIVE)
+            periodic {
+                Turret.setRobotCentricSetpoint(closest90 + 15.0.degrees * flipDirection.sign)
+                if (Turret.atSetpoint) this.stop()
+            }
+        } else { // FORWARD flip
+            parallelAny({
+                +Extendavator.animateToPoseCmd(Pose.FLIP_FORWARD_SETUP)
+                +Extendavator.animateToPoseCmd(Pose.FLIP_FORWARD_SETUP_TWO)
+                +Extendavator.animateToPoseCmd(Pose.FLIP_FORWARD_MAX)
+                +Extendavator.animateToPoseCmd(Pose.FLIP_FORWARD_MIN)
+            }, {
+                periodic {
+                    Turret.setRobotCentricSetpoint(closest90)
+                }
+            })
+        }
+        parallelAny({
+            +groundIntake(if (flipDirection == FlipDirection.FORWARD) 1.0 else 0.75)
+        }, {
+            periodic {
+                doingForwardFlip = false
+                Turret.setRobotCentricSetpoint(closest90 + 15.0.degrees * flipDirection.sign)
+            }
+        })
+    }.onExit {
+        Turret.setRobotCentricSetpoint(closest90)
+        Extendavator.stow()
+        doingForwardFlip = false
+    }.onlyWhile { !(Intake.hasPiece && !doingForwardFlip) }
 }
 
 enum class FlipDirection(val sign: Double) {

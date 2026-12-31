@@ -1,5 +1,6 @@
 package frc.team2471.bunnyBots2026
 
+import com.ctre.phoenix6.controls.DutyCycleOut
 import com.ctre.phoenix6.controls.DynamicMotionMagicVoltage
 import com.ctre.phoenix6.controls.VoltageOut
 import com.ctre.phoenix6.hardware.CANcoder
@@ -8,6 +9,9 @@ import com.ctre.phoenix6.signals.GravityTypeValue
 import org.littletonrobotics.junction.AutoLogOutput
 import org.team2471.frc.lib.commands.PeriodicMechanism
 import org.team2471.frc.lib.commands.command
+import org.team2471.frc.lib.commands.onExit
+import org.team2471.frc.lib.commands.parallel
+import org.team2471.frc.lib.commands.periodic
 import org.team2471.frc.lib.hardware.ctre.addFollower
 import org.team2471.frc.lib.hardware.ctre.applyConfiguration
 import org.team2471.frc.lib.hardware.ctre.currentLimits
@@ -337,13 +341,17 @@ object Extendavator: PeriodicMechanism {
     }
 
     fun animateToPoseCmd(poseSupplier: () -> Pose): Command = command("animateToPoseCmd") {
-        val pose = poseSupplier()
-        goToPoseWithTime(pose, calculateAnimationTime(pose))
+        periodic {
+            val pose = poseSupplier()
+            goToPoseWithTime(pose, calculateAnimationTime(pose))
+        }
     }.until { atSetpoint }.withAutomaticName()
 
 
     fun animateToPoseCmd(pose: Pose): Command = command("animateToPoseCmd") {
-        goToPoseWithTime(pose, calculateAnimationTime(pose))
+        periodic {
+            goToPoseWithTime(pose, calculateAnimationTime(pose))
+        }
     }.until { atSetpoint }.withAutomaticName()
 
     fun zeroExtension() {
@@ -353,40 +361,41 @@ object Extendavator: PeriodicMechanism {
 
     fun simpleAimAtTower(tower: () -> FieldManager.Tower): Command {
         return command("simpleAimAtTower",this) {
-            val pose = Pose.generateScorePoseForTower(tower())
-            val time = calculateAnimationTime(pose)
-            goToPoseWithTime(pose, time)
+            periodic {
+                val pose = Pose.generateScorePoseForTower(tower())
+                val time = calculateAnimationTime(pose)
+                goToPoseWithTime(pose, time)
+            }
         }
     }
 
     val timer = Timer()
-//    fun zeroExtendavator() = sequenceCommand( TODO: CODE
-//        runOnceCommand(Extendavator) {
-//            disableExtendavator = true
-//            setPivot(120.0.degrees)
-//            timer.restart()
-//            println("Homing Extendavator")
-//        },
-//        parallelCommand(
-//            runCommand {
-//                elevatorMotor.setControl(DutyCycleOut(-0.05))
-//            }.onlyRunWhileFalse {elevatorVelocity.absoluteValue() < 0.1.inchesPerSecond && timer.get() > 1.0}.finallyRun {
-//                elevatorMotor.setPosition(0.0)
-//                elevatorMotor.setControl(DutyCycleOut(0.0))
-//                println("Elevator Homing Finished")
-//            },
-//            runCommand {
-//                extensionMotor.setControl(DutyCycleOut(-0.05))
-//            }.onlyRunWhileFalse {extensionVelocity.absoluteValue() < 0.1.inchesPerSecond && timer.get() > 1.0}.finallyRun {
-//                extensionMotor.setPosition(MIN_EXTENSION_DIST.asInches)
-//                extensionMotor.setControl(DutyCycleOut(0.0))
-//                println("Extension Homing Finished")
-//            }
-//        ).apply { addRequirements(Extendavator) }.finallyRun{
-//            disableExtendavator = false
-//            println("Extendavator Homing finished")
-//        }
-//    )
+    fun zeroExtendavator() = command("zeroExtendavator", this) {
+        disableExtendavator = true
+        setPivot(120.0.degrees)
+        timer.restart()
+        println("Homing Extendavator")
+        parallel({
+            periodic {
+                elevatorMotor.setControl(DutyCycleOut(-0.05))
+                if (elevatorVelocity.absoluteValue() < 0.1.inchesPerSecond && timer.get() > 1.0) this.stop()
+            }
+            elevatorMotor.setPosition(0.0)
+            elevatorMotor.setControl(DutyCycleOut(0.0))
+            println("Elevator Homing Finished")
+        }, {
+            periodic {
+                extensionMotor.setControl(DutyCycleOut(-0.05))
+                if (extensionVelocity.absoluteValue() < 0.1.inchesPerSecond && timer.get() > 1.0) this.stop()
+            }
+            extensionMotor.setPosition(MIN_EXTENSION_DIST.asInches)
+            extensionMotor.setControl(DutyCycleOut(0.0))
+            println("Extension Homing Finished")
+        })
+    }.onExit {
+        disableExtendavator = false
+        println("Extendavator Homing finished")
+    }
 
 
 
