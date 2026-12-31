@@ -1,12 +1,12 @@
 package frc.team2471.bunnyBots2026
 
 import org.team2471.frc.lib.commands.command
+import org.team2471.frc.lib.control.RazerWolverineController
 import org.team2471.frc.lib.logging.getTunable
 import org.team2471.frc.lib.math.applyDeadband
 import org.team2471.frc.lib.math.cube
 import org.team2471.frc.lib.math.deadband
 import org.team2471.frc.lib.math.normalize
-import org.wpilib.command3.button.CommandXboxController
 import org.wpilib.math.geometry.Pose2d
 import org.wpilib.math.geometry.Translation2d
 import org.wpilib.opmode.PeriodicOpMode
@@ -21,8 +21,8 @@ object OI {
     val rotationMultiplier: Double
         get() = rotationMultiplierEntry.get()
 
-    val driverController = CommandXboxController(0)
-    val operatorController = CommandXboxController(1)
+    val driverController = RazerWolverineController(0)
+    val operatorController = RazerWolverineController(1)
 
     val deadbandDriver = 0.005
     val deadbandOperator = 0.1
