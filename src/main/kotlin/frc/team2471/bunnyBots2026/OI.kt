@@ -1,63 +1,65 @@
 package frc.team2471.bunnyBots2026
 
-import edu.wpi.first.math.filter.Debouncer
-import edu.wpi.first.math.geometry.Translation2d
-import edu.wpi.first.networktables.NetworkTableInstance
-import edu.wpi.first.wpilibj.Alert
-import edu.wpi.first.wpilibj2.command.SubsystemBase
-import org.team2471.frc.lib.control.LoopLogger
-import org.team2471.frc.lib.control.MeanCommandXboxController
-import org.team2471.frc.lib.control.commands.runOnceCommand
-import org.team2471.frc.lib.control.commands.toCommand
+import org.team2471.frc.lib.commands.command
+import org.team2471.frc.lib.logging.getTunable
+import org.team2471.frc.lib.math.applyDeadband
+import org.team2471.frc.lib.math.cube
 import org.team2471.frc.lib.math.deadband
 import org.team2471.frc.lib.math.normalize
+import org.wpilib.command3.button.CommandXboxController
+import org.wpilib.math.geometry.Pose2d
+import org.wpilib.math.geometry.Translation2d
+import org.wpilib.opmode.PeriodicOpMode
+import org.wpilib.opmode.Teleop
+import org.wpilib.telemetry.Telemetry
 import kotlin.math.hypot
 
-object OI: SubsystemBase("OI") {
-    private val table = NetworkTableInstance.getDefault().getTable("OI")
+object OI {
+    private val table = Telemetry.getTable("OI")
 
-    val rotationMultiplierEntry = table.getEntry("Rotation Multiplier")
-    val rotationMultiplier = rotationMultiplierEntry.getDouble(0.8)
+    val rotationMultiplierEntry = table.getTunable("Rotation Multiplier", 1.0, true)
+    val rotationMultiplier: Double
+        get() = rotationMultiplierEntry.get()
 
-    val driverController = MeanCommandXboxController(0, false)
-    val operatorController = MeanCommandXboxController(1)
+    val driverController = CommandXboxController(0)
+    val operatorController = CommandXboxController(1)
 
-    val deadbandDriver = 0.08
+    val deadbandDriver = 0.005
     val deadbandOperator = 0.1
 
-    val driveTranslationX: Double
-        get() = driverController.leftY.deadband(deadbandDriver)
+    val rawDriveTranslationX: Double
+        get() = driverController.leftY
 
-    val driveTranslationY: Double
-        get() = driverController.leftX.deadband(deadbandDriver)
+    val rawDriveTranslationY: Double
+        get() = driverController.leftX
 
-    val rawDriveTranslation: Translation2d
+    val driveTranslation: Translation2d
         get() {
-            val translation = Translation2d(driveTranslationX, driveTranslationY)
-            return if (translation.norm > 1.0) {
-                translation.normalize()
+            val rawTranslation = Translation2d(rawDriveTranslationX, rawDriveTranslationY)
+            return if (rawTranslation.norm > 1.0) {
+                rawTranslation.normalize().applyDeadband(deadbandDriver)
             } else {
-                translation
+                rawTranslation.applyDeadband(deadbandDriver)
             }
         }
 
     val driveRotation: Double
-        get() = -driverController.rightX.deadband(deadbandDriver) * rotationMultiplier
+        get() = -driverController.rightX.deadband(deadbandDriver).cube()
 
     val driveLeftTrigger: Double
-        get() = driverController.leftTriggerAxis
+        get() = driverController.leftTrigger
 
     val driveLeftTriggerFullPress: Boolean
-        get() = driverController.leftTriggerAxis > 0.95
+        get() = driverController.leftTrigger > 0.95
 
     val driveRightTrigger: Double
-        get() = driverController.rightTriggerAxis
+        get() = driverController.rightTrigger
 
     val driveRightTriggerFullPress: Boolean
-        get() = driverController.rightTriggerAxis > 0.95
+        get() = driverController.rightTrigger > 0.95
 
     val operatorLeftTrigger: Double
-        get() = operatorController.leftTriggerAxis
+        get() = operatorController.leftTrigger
 
     val operatorLeftY: Double
         get() = operatorController.leftY.deadband(deadbandOperator)
@@ -66,18 +68,13 @@ object OI: SubsystemBase("OI") {
         get() = operatorController.leftX.deadband(deadbandOperator)
 
     val operatorRightTrigger: Double
-        get() = operatorController.rightTriggerAxis
+        get() = operatorController.rightTrigger
 
     val operatorRightX: Double
         get() = operatorController.rightX.deadband(deadbandOperator)
 
     val operatorRightY: Double
         get() = operatorController.rightY.deadband(deadbandOperator)
-
-    private val driverNotConnectedAlert: Alert = Alert("DRIVER JOYSTICK DISCONNECTED", Alert.AlertType.kError)
-    private val operatorNotConnectedAlert: Alert = Alert("OPERATOR JOYSTICK DISCONNECTED", Alert.AlertType.kError)
-    private val driverDebouncer = Debouncer(0.05)
-    private val operatorDebouncer = Debouncer(0.05)
 
 
 
@@ -88,51 +85,66 @@ object OI: SubsystemBase("OI") {
         Drive.defaultCommand = Drive.joystickPercentageDrive()
 //        Turret.defaultCommand = runCommand(Turret) { Turret.pointTowardDriveTranslation() }
 
-        driverController.a().onTrue(runOnceCommand(Extendavator) { Extendavator.stow() })
+    }
+
+    @Teleop(name = "Country Roads!")
+    class TeleopOpMode: PeriodicOpMode() {
+        init {
+            println("TeleopMode selected")
+
+            /** TELEOP JOYSTICK BINDINGS or OpMode specific default commands. (Will be active during Teleop unless overridden by a Command) */
+
+            driverController.menu().onTrue(Drive.zeroGyroCommand()) // Zero Gyro
+            driverController.view().onTrue(command("zero pose") { Drive.pose = Pose2d(Translation2d(3.0, 3.0), Drive.heading) }) // Reset Odometry Position
+
+            driverController.a().onTrue(command("stow", Extendavator) { Extendavator.stow() })
 //        driverController.rightBumper().onTrue(runOnceCommand(Extendavator) { Extendavator.goToPose(Pose.SCORE_BASE) })
-        driverController.rightBumper().whileTrue(aim())
+            driverController.rightBumper().whileTrue(aim())
 
 //        driverController.x().whileTrue(aim())
 
-        driverController.x().onTrue(flipCone(FlipDirection.LEFT))
-        driverController.b().onTrue(flipCone(FlipDirection.RIGHT))
-        driverController.y().onTrue(flipCone(FlipDirection.FORWARD))
+            driverController.x().onTrue(flipCone(FlipDirection.LEFT))
+            driverController.b().onTrue(flipCone(FlipDirection.RIGHT))
+            driverController.y().onTrue(flipCone(FlipDirection.FORWARD))
 
-        driverController.rightTrigger().onTrue(score())
+            driverController.rightTrigger().onTrue(score())
 
-        driverController.leftTrigger(0.05).and(driverController.leftStick().negate()).whileTrue(groundIntake())
+            driverController.leftTrigger(0.05).and(driverController.leftStick().negate()).whileTrue(groundIntake())
 
-        driverController.leftBumper().and { hypot(driverController.rightX, driverController.rightY) > 0.9 }.whileTrue(turretSnapJoystickClosest45())
+            driverController.leftBumper().and { hypot(driverController.rightX, driverController.rightY) > 0.9 }.whileTrue(turretSnapJoystickClosest45())
 
-        driverController.leftStick().whileTrue(gamebreaker())
-        driverController.rightStick().whileTrue(staticAim())
+            driverController.leftStick().whileTrue(gamebreaker())
+            driverController.rightStick().whileTrue(staticAim())
 
 
 //        driverController.x().whileTrue(simpleLineUpAndAim())
 
-        driverController.povUp().onTrue(runOnceCommand { FieldManager.closestTower.stackSize += 2; println("Move stack up. ${FieldManager.closestTower.stackSize}") })
-        driverController.povDown().onTrue(runOnceCommand { FieldManager.closestTower.stackSize -= 2; println("Move stack down. ${FieldManager.closestTower.stackSize}") })
+            driverController.dpadUp().onTrue(command("Move stack up") { FieldManager.closestTower.stackSize += 2; println("Move stack up. ${FieldManager.closestTower.stackSize}") })
+            driverController.dpadDown().onTrue(command("Move stack down") { FieldManager.closestTower.stackSize -= 2; println("Move stack down. ${FieldManager.closestTower.stackSize}") })
 
 
-        // Zero Gyro
-        driverController.back().onTrue({
+            // Zero Gyro
+            driverController.menu().onTrue(command("zero gyro"){
                 println("zero gyro")
                 Drive.zeroGyro()
-            }.toCommand(Drive).ignoringDisable(true))
+            })
 
-        // Reset Odometry Position
-        driverController.start().onTrue( {
-            FieldManager.allTowers.forEach { (i, tower) -> tower.stackSize = 0 }
+            // Reset Odometry Position
+            driverController.view().onTrue(command("Reset stacks") {
+                FieldManager.allTowers.forEach { (i, tower) -> tower.stackSize = 0 }
 //            Drive.pose = Pose2d(Translation2d(16.0.inches.asMeters, 27.0.feet.asMeters), Drive.heading)
-        }.toCommand(Drive).ignoringDisable(true))
+            })
 
+        }
+
+        override fun disabledPeriodic() {
+        }
+
+        override fun periodic() {
+        }
+
+        override fun start() { println("Teleop Mode start!") }
+        override fun end() { println("Teleop Mode end!") }
     }
 
-    override fun periodic() {
-        LoopLogger.record("b4 OI piodc")
-        driverNotConnectedAlert.set(driverDebouncer.calculate(!driverController.isConnected))
-        operatorNotConnectedAlert.set(operatorDebouncer.calculate(!operatorController.isConnected))
-
-        LoopLogger.record("OI piodc")
-    }
 }

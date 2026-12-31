@@ -1,12 +1,7 @@
 package frc.team2471.bunnyBots2026
 
-import edu.wpi.first.math.filter.Debouncer
-import edu.wpi.first.math.geometry.Translation2d
-import edu.wpi.first.units.measure.Angle
-import edu.wpi.first.units.measure.Distance
-import edu.wpi.first.wpilibj.Timer
-import edu.wpi.first.wpilibj2.command.SubsystemBase
 import org.littletonrobotics.junction.AutoLogOutput
+import org.team2471.frc.lib.commands.PeriodicMechanism
 import org.team2471.frc.lib.units.asFeet
 import org.team2471.frc.lib.units.asMeters
 import org.team2471.frc.lib.units.asRotation2d
@@ -15,9 +10,14 @@ import org.team2471.frc.lib.units.feet
 import org.team2471.frc.lib.units.inches
 import org.team2471.frc.lib.units.tan
 import org.team2471.frc.lib.vision.limelight.LimelightHelpers
+import org.wpilib.math.filter.Debouncer
+import org.wpilib.math.geometry.Translation2d
+import org.wpilib.system.Timer
+import org.wpilib.units.measure.Angle
+import org.wpilib.units.measure.Distance
 import kotlin.math.hypot
 
-object Vision: SubsystemBase() {
+object Vision: PeriodicMechanism {
     val CAMERA_SPACING = 1.0.feet
     val DISTANCE_FUDGE = 2.0.inches
 
@@ -186,7 +186,7 @@ object Vision: SubsystemBase() {
     class ConeLimelight(
         val cameraName: String,
     ) {
-        private val hasTargetDebouncer = Debouncer(0.5, Debouncer.DebounceType.kFalling)
+        private val hasTargetDebouncer = Debouncer(0.5, Debouncer.DebounceType.FALLING)
 
         var latestResult = LimelightHelpers.getLatestResults(cameraName)
             private set

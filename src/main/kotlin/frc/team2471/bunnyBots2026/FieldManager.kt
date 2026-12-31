@@ -1,46 +1,45 @@
 package frc.team2471.bunnyBots2026
 
-import edu.wpi.first.apriltag.AprilTag
-import edu.wpi.first.apriltag.AprilTagFieldLayout
-import edu.wpi.first.math.geometry.Pose2d
-import edu.wpi.first.math.geometry.Pose3d
-import edu.wpi.first.math.geometry.Rotation2d
-import edu.wpi.first.math.geometry.Rotation3d
-import edu.wpi.first.math.geometry.Transform3d
-import edu.wpi.first.math.geometry.Translation2d
-import edu.wpi.first.math.geometry.Translation3d
-import edu.wpi.first.networktables.NetworkTableInstance
-import edu.wpi.first.units.measure.Angle
-import edu.wpi.first.units.measure.Distance
-import edu.wpi.first.wpilibj.Filesystem
-import edu.wpi.first.wpilibj.Timer
-import edu.wpi.first.wpilibj2.command.SubsystemBase
 import org.littletonrobotics.junction.AutoLogOutput
 import org.littletonrobotics.junction.Logger
+import org.team2471.frc.lib.environment.isRedAlliance
+import org.team2471.frc.lib.environment.isSim
 import org.team2471.frc.lib.math.toPose2d
 import org.team2471.frc.lib.units.*
-import org.team2471.frc.lib.util.isRedAlliance
-import org.team2471.frc.lib.util.isSim
+import org.wpilib.fields.Field
+import org.wpilib.fields.FieldTag
+import org.wpilib.fields.Fields
+import org.wpilib.math.geometry.Pose2d
+import org.wpilib.math.geometry.Pose3d
+import org.wpilib.math.geometry.Rotation2d
+import org.wpilib.math.geometry.Rotation3d
+import org.wpilib.math.geometry.Transform3d
+import org.wpilib.math.geometry.Translation2d
+import org.wpilib.math.geometry.Translation3d
+import org.wpilib.system.Timer
+import org.wpilib.telemetry.Telemetry
+import org.wpilib.units.measure.Angle
+import org.wpilib.units.measure.Distance
 
-object FieldManager: SubsystemBase() {
-    private val table = NetworkTableInstance.getDefault().getTable("FieldManager")
+object FieldManager {
+    private val table = Telemetry.getTable("FieldManager")
 
-    val aprilTagFieldLayout: AprilTagFieldLayout = AprilTagFieldLayout(Filesystem.getDeployDirectory().path + "/bunnybotsTags.json")
-    val allAprilTags = aprilTagFieldLayout.tags
+    val aprilTagFieldLayout: Field = Field.loadField(Fields.DEFAULT_FIELD) // TODO: Publish this to the ParticleFilter. Use FieldImage pixels, image, img width/height (get path/file from python?), length, width, tags. (don't bother with FTC or orgin). + WPILIB version check
+    val allAprilTags: List<FieldTag> = aprilTagFieldLayout.tags
 
     // x
     val fieldWidth = aprilTagFieldLayout.fieldWidth.meters
     // y
     val fieldLength = aprilTagFieldLayout.fieldLength.meters
 
-    val fieldDimensions = UTranslation2d(fieldLength, fieldWidth)
+    val fieldDimensions = Translation2d(fieldLength, fieldWidth)
 
     val fieldHalfWidth = fieldWidth / 2.0
     val fieldHalfLength = fieldLength / 2.0
 
     val fieldCenter = fieldDimensions / 2.0
 
-    val towerTagToCenterTransform = Transform3d(allAprilTags.getID(3).pose.y - allAprilTags.getID(2).pose.y, 0.0, 0.0, Rotation3d.kZero)
+    val towerTagToCenterTransform = Transform3d(allAprilTags.getID(3).pose.y - allAprilTags.getID(2).pose.y, 0.0, 0.0, Rotation3d.ZERO)
     val allTowerPositions: List<Translation2d> = List(8) {
         allAprilTags.getID(it + 1).pose.transformBy(towerTagToCenterTransform).translation.toTranslation2d()
     }
@@ -93,7 +92,7 @@ object FieldManager: SubsystemBase() {
         Logger.recordOutput("Components/Zero", *arrayOf(Pose3d(), Pose3d(), Pose3d(), Pose3d()))
     }
 
-    override fun periodic() {
+    fun periodic() {
         if (isSim) {
             val t = timer.get()
 
@@ -141,8 +140,8 @@ object FieldManager: SubsystemBase() {
     /**
      * Extends an apriltag list and searches for the tag with the given id.
      */
-    fun List<AprilTag>.getID(id: Int): AprilTag {
-        return this.find { it.ID == id } ?: throw IllegalArgumentException("Tag ID $id not found")
+    fun List<FieldTag>.getID(id: Int): FieldTag {
+        return this.find { it.id == id } ?: throw IllegalArgumentException("Tag ID $id not found")
     }
 
     /**
@@ -188,7 +187,7 @@ object FieldManager: SubsystemBase() {
     /**
      * Returns if the [Translation2d] is on the red alliance side of the field.
      */
-    fun Translation2d.onRedSide(): Boolean = this.x > fieldCenter.x.asMeters
+    fun Translation2d.onRedSide(): Boolean = this.x > fieldCenter.x
     /**
      * Returns if the [Translation2d] is on the blue alliance side of the field.
      */

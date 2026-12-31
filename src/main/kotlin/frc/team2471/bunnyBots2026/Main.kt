@@ -2,35 +2,33 @@
 package frc.team2471.bunnyBots2026
 
 import com.ctre.phoenix6.SignalLogger
-import edu.wpi.first.hal.FRCNetComm.tInstances
-import edu.wpi.first.hal.FRCNetComm.tResourceType
-import edu.wpi.first.hal.HAL
-import edu.wpi.first.wpilibj.DriverStation
-import edu.wpi.first.wpilibj.IterativeRobotBase
-import edu.wpi.first.wpilibj.RobotBase
-import edu.wpi.first.wpilibj.Watchdog
-import edu.wpi.first.wpilibj2.command.CommandScheduler
-import edu.wpi.first.wpilibj2.command.Commands
-import kotlinx.coroutines.DelicateCoroutinesApi
-import kotlinx.coroutines.GlobalScope
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import org.littletonrobotics.junction.LogFileUtil
-import org.littletonrobotics.junction.LoggedRobot
+import org.littletonrobotics.junction.LoggedOpModeRobot
 import org.littletonrobotics.junction.Logger
 import org.littletonrobotics.junction.networktables.NT4Publisher
 import org.littletonrobotics.junction.wpilog.WPILOGReader
 import org.littletonrobotics.junction.wpilog.WPILOGWriter
-import org.team2471.frc.lib.control.LoopLogger
+import org.team2471.frc.lib.autonomous.test.TestOpMode
+import org.team2471.frc.lib.commands.PeriodicMechanism
+import org.team2471.frc.lib.control.isConnected
 import org.team2471.frc.lib.hardware.loggedMotors.MasterMotor
 import org.team2471.frc.lib.energy.BatteryLogger
 import org.team2471.frc.lib.energy.FindAmpsManager
+import org.team2471.frc.lib.environment.LOOP_PERIOD
+import org.team2471.frc.lib.environment.RobotType
+import org.team2471.frc.lib.environment.kittyyyyyy
+import org.team2471.frc.lib.environment.robotType
+import org.team2471.frc.lib.logging.LoopLogger
 import org.team2471.frc.lib.units.asFeet
-import org.team2471.frc.lib.logging.NT4NonFMSPublisher
-import org.team2471.frc.lib.util.RobotMode
-import org.team2471.frc.lib.util.robotMode
+import org.team2471.frc.lib.whimsy.ArcadeOpMode
+import org.wpilib.command3.Command
+import org.wpilib.command3.Mechanism
+import org.wpilib.command3.Scheduler
+import org.wpilib.driverstation.RobotState
+import org.wpilib.framework.RobotBase
+import org.wpilib.hardware.hal.HAL
+import org.wpilib.hardware.hal.RobotMode
 import java.net.NetworkInterface
-import kotlin.time.Duration.Companion.milliseconds
 
 
 /**
@@ -39,245 +37,190 @@ import kotlin.time.Duration.Companion.milliseconds
  * the package after creating this project, you must also update the build.gradle file in the
  * project.
  */
-@OptIn(DelicateCoroutinesApi::class)
-object Robot : LoggedRobot() {
+object Robot : LoggedOpModeRobot(LOOP_PERIOD) {
+    val scheduler = Scheduler.getDefault()
     val isCompBot = getCompBotBoolean()
-    private var wasDisabled = true
-    private var doEnableInitAsync = false
+
+    @get:JvmName("isRobotEnabled")
+    val isEnabled get() = RobotState.isEnabled()
+    @get:JvmName("isRobotDisabled")
+    val isDisabled get() = RobotState.isDisabled()
+    @get:JvmName("isRobotTeleop")
+    val isTeleop get() = RobotState.isTeleop()
+    @get:JvmName("isRobotTeleopEnabled")
+    val isTeleopEnabled get() = RobotState.isTeleopEnabled()
+    @get:JvmName("isRobotAutonomous")
+    val isAutonomous get() = RobotState.isAutonomous()
+    @get:JvmName("isRobotAutonomousEnabled")
+    val isAutonomousEnabled get() = RobotState.isAutonomousEnabled()
+    @get:JvmName("isRobotUtility")
+    val isUtility get() = RobotState.isUtility()
+    @get:JvmName("isRobotUtilityEnabled")
+    val isUtilityEnabled get() = RobotState.isUtilityEnabled()
+
     var beforeFirstEnable = true
         private set
-    var beforeFirstEnableAsync = true
-        private set
 
-    private var wasAutonomous = false
-    private var wasTeleop = false
-
-    val commandScheduler = CommandScheduler.getInstance()
-
-    @get:JvmName("RobotIsEnabled")
-    var isEnabled = false
-        private set
-    @get:JvmName("RobotIsAutonomous")
-    var isAutonomous = false
-        private set
-    @get:JvmName("RobotIsDisabled")
-    var isDisabled = true
-        private set
-    @get:JvmName("RobotIsAutonomousEnabled")
-    var isAutonomousEnabled = false
-        private set
-    override fun isEnabled(): Boolean = isEnabled
-    override fun isAutonomous(): Boolean = isAutonomous
-    override fun isDisabled(): Boolean = isDisabled
-    override fun isAutonomousEnabled(): Boolean = isAutonomousEnabled
-
-    // Subsystems:
-    // MUST define an individual variable for all subsystems inside this class or else @AutoLogOutput will not work -2025
+    // Mechanisms:
+    // MUST define an individual variable for all mechanisms inside this class or else @AutoLogOutput will not work -2025
     val drive = Drive
     val oi = OI
     val intake = Intake
     val turret = Turret
     val vision = Vision
     val extendavator = Extendavator
-    val fieldManager = FieldManager
 
-    var allSubsystems = arrayOf(drive, intake, turret, fieldManager, extendavator, vision, oi)
+    val allMechanisms: Array<PeriodicMechanism> = arrayOf(drive, intake, extendavator, turret, vision)
 
     init {
+        println("Robot init")
         // Tells FRC we use Kotlin
-        HAL.report(tResourceType.kResourceType_Language, tInstances.kLanguage_Kotlin)
+        HAL.reportUsage("Language", "Kotlin")
 
         // Set up data receivers & replay source
-        when (robotMode) {
-            RobotMode.REAL -> { // Running on a real robot, log to a USB stick ("/U/logs")
+        when (robotType) {
+            RobotType.REAL -> { // Running on a real robot, log to a USB stick ("/U/logs")
                 Logger.addDataReceiver(WPILOGWriter())
-                Logger.addDataReceiver(NT4NonFMSPublisher()) // Only log to NT if FMS is not connected
+                Logger.addDataReceiver(NT4Publisher()) // Only log to NT if FMS is not connected
             }
-            RobotMode.SIM -> {
+            RobotType.SIM -> {
                 Logger.addDataReceiver(NT4Publisher())
                 Logger.addDataReceiver(WPILOGWriter())
             } // Running a physics simulator, log to NT
-            RobotMode.REPLAY -> { // Replaying a log, set up replay source
-                setUseTiming(true) // false - simulate as fast as possible, true - simulate in real time (particle filter needs true)
+            RobotType.REPLAY -> { // Replaying a log, set up replay source
+//                setUseTiming(true) // false - simulate as fast as possible, true - simulate in real time (particle filter needs true)
                 val logPath = LogFileUtil.findReplayLog()
                 Logger.setReplaySource(WPILOGReader(logPath))
                 Logger.addDataReceiver(WPILOGWriter(LogFileUtil.addPathSuffix(logPath, "_sim")))
             }
         }
 
-        DriverStation.silenceJoystickConnectionWarning(true)
-
-        SignalLogger.setPath("")
-//        SignalLogger.start()
-        SignalLogger.stop()
-
+        // Tell Logger to look for vendor logs
+        Logger.setVendorLogDirectory("/home/systemcore/logs/")
         // Start AdvantageKit logger
         Logger.start()
+
+        SignalLogger.setPath("/home/systemcore/logs/")
+        SignalLogger.start()
+
+        addOpMode(RobotMode.UTILITY, "waiting") { ArcadeOpMode(OI.driverController) { kittyyyyyy } }
+
+        // Adds autos to driver station (and publishes OpModes)
+        Autonomous.addOpModes()
+
         // Call all subsystems, make sure their init's run
-        allSubsystems.forEach { println("activating subsystem ${it.name}") }
-        FieldManager.lateInit()
-        println("FieldManager thinks the field is ${FieldManager.fieldDimensions.asFeet} feet big")
-        println("We see ${Autonomous.paths.size} paths and they are made on the ${if (Drive.choreoPathsStartOnRed) "red" else "blue"} side.")
+        allMechanisms.forEach { println("activating subsystem ${it.name}") }
+        println("FieldManager thinks the field is ${FieldManager.fieldDimensions.measureX.asFeet} feet big")
+        println("OI driverController isConnected: ${OI.driverController.isConnected}")
 
-        // Code stolen from Mechanical Advantage:
-        // https://github.com/Mechanical-Advantage/RobotCode2025Public/blob/3ea1eb036b2dc06e4ecb14d98bba7f602a1cd62a/src/main/java/org/littletonrobotics/frc2025/Robot.java#L145
-        // Changes loop overrun warning to be 0.2 instead of 0.02
-        val loopOverrunWarningTimeout = 0.2
-        try {
-            val watchdogField = IterativeRobotBase::class.java.getDeclaredField("m_watchdog")
-            watchdogField.setAccessible(true)
-            val watchdog = watchdogField.get(this) as Watchdog
-            watchdog.setTimeout(loopOverrunWarningTimeout)
-        } catch (_: Exception) {
-            DriverStation.reportWarning("Failed to disable loop overrun warnings.", false)
-        }
-        commandScheduler.setPeriod(loopOverrunWarningTimeout)
-
-        GlobalScope.launch {
-            // Attempt to clear out small occasional loop overruns when periodically calling DriverStation.isEnabled()
-            while (true) {
-                isEnabled = DriverStation.isEnabled()
-                isDisabled = !isEnabled
-                isAutonomous = DriverStation.isAutonomous()
-                isAutonomousEnabled = isAutonomous && isEnabled
-
-                if (doEnableInitAsync) {
-                    enabledInitAsync()
-                    doEnableInitAsync = false
-                    beforeFirstEnableAsync = false
-                }
-
-                delay(10.milliseconds)
-            }
-        }
+        println("Finished Robot init")
     }
 
     /** This function is called periodically during all modes.  */
     override fun robotPeriodic() {
         LoopLogger.reset()
-        LoopLogger.record("after LL reset")
-        // Optionally switch the thread to high priority to improve loop
-        // timing (see the template project documentation for details)
-//         Threads.setCurrentThreadPriority(true, 99);
+        LoopLogger.record("Robot periodic()")
 
-        if (isEnabled) {
-            if (wasDisabled) {
-                enabledInit()
-                doEnableInitAsync = true
-                beforeFirstEnable = false
-                wasDisabled = false
-            }
-        } else {
-            wasDisabled = true
+        // Run each mechanism's periodic()
+        // this periodic is designed to be called before [scheduler.run()]
+        allMechanisms.forEach {
+            LoopLogger.record("${it.name} periodic()")
+            it.periodic()
+            LoopLogger.record("${it.name} periodic()")
         }
-
+        FieldManager.periodic()
         FindAmpsManager.periodic()
 
-        LoopLogger.record("b4 CommandScheduler")
-        try {
-            commandScheduler.run()
-        } catch (e: ConcurrentModificationException) {
-            println("ConcurrentModificationException!!!! $e")
-        }
-        LoopLogger.record("after CommandScheduler")
+        // Runs the Scheduler.  This is responsible for polling buttons, adding newly scheduled
+        // commands, running already-scheduled commands, removing finished or interrupted commands,
+        // and running subsystem periodic() methods.  This must be called from the robot's periodic
+        // block in order for anything in the Command-based framework to work.
+        LoopLogger.record("Scheduler")
+        scheduler.run()
+        LoopLogger.record("Scheduler")
 
+        // Run each mechanism's telemetryPeriodic()
+        // this periodic is designed to be called after [scheduler.run()]
+        allMechanisms.forEach {
+            LoopLogger.record("${it.name} telemetryPeriodic()")
+            it.telemetryPeriodic()
+            LoopLogger.record("${it.name} telemetryPeriodic()")
+        }
+
+        // Scheduler logging
+        Logger.recordOutput("Scheduler", scheduler)
+
+        LoopLogger.record("BatteryLogger update")
         BatteryLogger.logData()
-        LoopLogger.record("after powerTracker update")
+        LoopLogger.record("after BatteryLogger update")
         MasterMotor.periodic()
         LoopLogger.record("after Motor logging")
         FindAmpsManager.periodicAfterScheduler()
         LoopLogger.record("after Battery logging")
 
-        // Return to non-RT thread priority (do not modify the first argument)
-//         Threads.setCurrentThreadPriority(false, 10);
         LoopLogger.record("Robot periodic()")
     }
 
-    fun enabledInit() {}
+    /** This function is called periodically during enabled modes.  */
+    override fun enabledPeriodic() {}
 
-    /** Runs on alternate thread for loop times. Doesn't run sequential with rest of robot. Runs when robot is enabled */
-    fun enabledInitAsync() {
-        if (DriverStation.isAutonomous()) {
-            if (!Intake.highCurrent) {
-                Intake.setHighCurrent()
-            }
-        } else {
-            if (Intake.highCurrent) {
-                Intake.setNormalCurrent()
-            }
-        }
+    /** This function is called once when the robot is disabled.  */
+    override fun disabledStart() {
+        println("Robot disabled init")
+        Drive.coastMode()
+        beforeFirstEnable = false // disabledInit is called after the robot is enabled. Does not get called on robot init
+    }
+
+    /** Function called once when the robot exits disabled state. Similar to enabledInit */
+    override fun disabledEnd() {
+        println("Robot disabled exit")
         Drive.brakeMode()
     }
 
-    /** This function is called once when the robot is disabled.  */
-    override fun disabledInit() {
-        Drive.coastMode()
-        Autonomous.autonomousCommand?.cancel() // This makes sure that the autonomous stops running when teleop starts running.
-        Autonomous.testCommand?.cancel()
-
-        if (wasAutonomous) {
-            wasAutonomous = false
-            println("Was autonomous")
-            Drive.setDriveCurrentLimits(TunerConstants.driveTeleCurrentLimits)
-        }
-        if (wasTeleop) {
-            wasTeleop = false
-            println("Was teleop")
-        }
-    }
-
     /** This function is called periodically when disabled.  */
-    override fun disabledPeriodic() {
-        if (beforeFirstEnable) {
-            Autonomous.updateSelectedAuto(true)
-        } else {
-            Autonomous.updateSelectedAuto(false)
-        }
+    override fun disabledPeriodic() {}
+
+    /** This function is called once when the robot is first started up in sim.  */
+    override fun simulationStart() {}
+
+    /** This function is called when the driver station connects.  */
+    override fun driverStationConnected() {
+        println("DS connected yay! ฅ^•ﻌ•^ฅ")
     }
-
-    /** This function is called once when auto is enabled.  */
-    override fun autonomousInit() {
-//        println("scheduling auto command $timeSinceEnabled")
-        commandScheduler.schedule(Autonomous.autonomousCommand ?: Commands.runOnce({ println("THE AUTONOMOUS COMMAND IS NULL") }))
-        wasAutonomous = true
-//        println("scheduled auto command $timeSinceEnabled")
-    }
-
-    /** This function is called periodically during autonomous.  */
-    override fun autonomousPeriodic() {}
-
-    /** This function is called once when teleop is enabled.  */
-    override fun teleopInit() {
-        wasTeleop = true
-    }
-
-    /** This function is called periodically during operator control.  */
-    override fun teleopPeriodic() {}
-
-    /** This function is called once when test mode is enabled.  */
-    override fun testInit() {
-        CommandScheduler.getInstance().cancelAll() // Cancels all running commands at the start of test mode.
-        CommandScheduler.getInstance().schedule((Autonomous.testCommand ?: Commands.runOnce({println("THE TEST COMMAND IS NULL")})))
-    }
-
-    /** This function is called periodically during test mode.  */
-    override fun testPeriodic() {}
-
-    /** This function is called once when the robot is first started up.  */
-    override fun simulationInit() {}
 
     /** This function is called periodically whilst in simulation.  */
-    @OptIn(DelicateCoroutinesApi::class)
     override fun simulationPeriodic() {
-        GlobalScope.launch {
+        LoopLogger.record("Motor simPeriodic")
+        MasterMotor.periodic()
+        LoopLogger.record("Motor simPeriodic")
+        // Run simulationPeriodic() for each mechanism
+        allMechanisms.forEach {
+            LoopLogger.record("${it.name} simPeriodic)")
+            it.simulationPeriodic()
+            LoopLogger.record("${it.name} simPeriodic)")
+        }
+    }
+
+    /**
+     * Disables all defaults for all mechanisms, except for the [exceptions] provided.
+     *
+     * Designed to be called as a function in a [TestOpMode], [OpMode], or [Command]. Or anything that implements scoping.
+     *
+     * If this function is called inside any **OpMode**, it will disable all default commands only while the OpMode is selected,
+     * afterward it will re-enable them. (This "scoping" feature is a part of Commandsv3/OpModes and is documented in wpilib docs)
+     */
+    fun disableAllDefaultCommands(vararg exceptions: Mechanism) {
+        allMechanisms.filterNot { exceptions.contains(it) }.forEach {
+            it.defaultCommand = it.idle()
         }
     }
 
 
+    /** Gets the mac address and uses that to determine if Robot is comp bot or not. (Hardware specific) */
     private fun getCompBotBoolean(): Boolean {
         var compBot = true
-        if (robotMode == RobotMode.REAL) {
-            val networkInterfaces =  NetworkInterface.getNetworkInterfaces()
+        if (robotType == RobotType.REAL) {
+            val networkInterfaces = NetworkInterface.getNetworkInterfaces()
             println("retrieving network interfaces")
             for (iFace in networkInterfaces) {
                 println(iFace.name)
@@ -289,7 +232,7 @@ object Robot : LoggedRobot() {
                     }
                     println("FORMATTED---->$macString<-----")
 
-                    compBot = (macString == "0-128475710531")
+                    compBot = (macString == "0-128475710531") // Change this boolean expression to set comp bot.
                 }
             }
         } else { println("Not real so I am compbot") }
@@ -311,7 +254,7 @@ object Robot : LoggedRobot() {
  * See the [Package Level Functions](https://kotlinlang.org/docs/java-to-kotlin-interop.html#package-level-functions)
  * section on the *Calling Kotlin from Java* page of the Kotlin Docs.
  *
- * If you change your main frc.team2471.bunnyBots2026.Robot object (name), change the parameter of the
+ * If you change your main frc.team2471.frc2026.Robot object (name), change the parameter of the
  * `RobotBase.startRobot` call below to the new name. (If you use the IDE's
  * Rename * Refactoring when renaming the object, it will get changed everywhere
  * including here.)

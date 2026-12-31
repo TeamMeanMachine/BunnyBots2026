@@ -2,24 +2,24 @@ package frc.team2471.bunnyBots2026
 
 import com.ctre.phoenix6.controls.DutyCycleOut
 import com.ctre.phoenix6.hardware.CANrange
-import edu.wpi.first.math.filter.Debouncer
-import edu.wpi.first.math.system.plant.DCMotor
-import edu.wpi.first.wpilibj2.command.Command
-import edu.wpi.first.wpilibj2.command.SubsystemBase
 import kotlinx.coroutines.GlobalScope
 import kotlinx.coroutines.launch
 import org.littletonrobotics.junction.AutoLogOutput
-import org.team2471.frc.lib.control.commands.runCommand
+import org.team2471.frc.lib.commands.PeriodicMechanism
+import org.team2471.frc.lib.commands.command
+import org.team2471.frc.lib.commands.periodic
 import org.team2471.frc.lib.hardware.ctre.applyConfiguration
 import org.team2471.frc.lib.hardware.ctre.brakeMode
 import org.team2471.frc.lib.hardware.ctre.currentLimits
 import org.team2471.frc.lib.hardware.ctre.modifyConfiguration
 import org.team2471.frc.lib.hardware.loggedMotors.LoggedTalonFX
+import org.wpilib.math.filter.Debouncer
+import org.wpilib.math.system.DCMotor
 
-object Intake: SubsystemBase("Intake") {
+object Intake: PeriodicMechanism {
 
-    val rollerMotor = LoggedTalonFX(Talons.INTAKE_ROLLER, CANivores.ELEVATOR_CAN)
-    val canRange = CANrange(CANSensors.INTAKE_CANRANGE, CANivores.ELEVATOR_CAN)
+    val rollerMotor = LoggedTalonFX(Talons.INTAKE_ROLLER.id, Talons.INTAKE_ROLLER.bus)
+    val canRange = CANrange(CANSensors.INTAKE_CANRANGE.id, CANSensors.INTAKE_CANRANGE.bus)
 
     @get:AutoLogOutput(key = "Intake/rollerSetpoint")
     var rollerSetpoint = 0.0
@@ -34,7 +34,7 @@ object Intake: SubsystemBase("Intake") {
     @get:AutoLogOutput(key = "Intake/hasPiece")
     val hasPiece: Boolean get() = pieceDistance < 0.28
 
-    val hasPieceDebouncer = Debouncer(0.25, Debouncer.DebounceType.kRising)
+    val hasPieceDebouncer = Debouncer(0.25, Debouncer.DebounceType.RISING)
 
     @get:AutoLogOutput(key = "Intake/hasPieceDebounced")
     val hasPieceDebounced get() = hasPieceDebouncer.calculate(hasPiece)
@@ -91,23 +91,25 @@ object Intake: SubsystemBase("Intake") {
         setHighCurrent()
     }
 
-    fun defaultCmd(): Command = runCommand(this) {
-        when (currentState) {
-            State.OFF -> {
-                if (hasPiece) {
-                    rollerSetpoint = 0.5
-                } else {
+    fun defaultCmd() = command("Intake Default", this) {
+        periodic {
+            when (currentState) {
+                State.OFF -> {
+                    if (hasPiece) {
+                        rollerSetpoint = 0.5
+                    } else {
+                        rollerSetpoint = 0.0
+                    }
+                }
+                State.INTAKE -> {
+                    rollerSetpoint = 1.0
+                }
+                State.SPIT -> {
+                    rollerSetpoint = -0.5
+                }
+                State.FORCEOFF -> {
                     rollerSetpoint = 0.0
                 }
-            }
-            State.INTAKE -> {
-                rollerSetpoint = 1.0
-            }
-            State.SPIT -> {
-                rollerSetpoint = -0.5
-            }
-            State.FORCEOFF -> {
-                rollerSetpoint = 0.0
             }
         }
     }
