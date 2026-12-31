@@ -94,8 +94,8 @@ object OI {
 
             /** TELEOP JOYSTICK BINDINGS or OpMode specific default commands. (Will be active during Teleop unless overridden by a Command) */
 
-            driverController.menu().onTrue(Drive.zeroGyroCommand()) // Zero Gyro
-            driverController.view().onTrue(command("zero pose") { Drive.pose = Pose2d(Translation2d(3.0, 3.0), Drive.heading) }) // Reset Odometry Position
+            driverController.view().onTrue(Drive.zeroGyroCommand()) // Zero Gyro
+            driverController.menu().onTrue(command("zero pose") { Drive.pose = Pose2d(Translation2d(3.0, 3.0), Drive.heading) }) // Reset Odometry Position
 
             driverController.a().onTrue(command("stow", Extendavator) { Extendavator.stow() })
 //        driverController.rightBumper().onTrue(runOnceCommand(Extendavator) { Extendavator.goToPose(Pose.SCORE_BASE) })

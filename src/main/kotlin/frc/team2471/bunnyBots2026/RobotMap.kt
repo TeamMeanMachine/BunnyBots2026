@@ -7,7 +7,7 @@ import org.team2471.frc.lib.hardware.CANDevice.Companion.bus
 import org.wpilib.hardware.bus.CANPort
 
 object Bus {
-    val canSpeedStatus = CANBus.setSystemcoreCANSpeed(CANPort.CAN_S2, CANBus.CANSpeed.CANFD_CTRE) // Tell S2 on Systemcore to run CTRE FD. MUST be called BEFORE the S2 CANBus is created.
+//    val canSpeedStatus = CANBus.setSystemcoreCANSpeed(CANPort.CAN_S2, CANBus.CANSpeed.CANFD_CTRE) // Tell S2 on Systemcore to run CTRE FD. MUST be called BEFORE the S2 CANBus is created.
     // CAN ports on Systemcore
     val CAN_0 = CANBus(CANPort.CAN_S0)
     val CAN_1 = CANBus(CANPort.CAN_S1)
