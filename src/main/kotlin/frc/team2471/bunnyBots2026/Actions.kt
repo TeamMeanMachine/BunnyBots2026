@@ -210,11 +210,10 @@ fun groundIntake(overrideTrigger: Double? = null, neverExit: Boolean = false) = 
 }.onlyWhile { if (Robot.isAutonomous) !Intake.hasPieceDebounced else !Intake.hasPiece }
 
 fun flipCone(flipDirection: FlipDirection): Command {
-    var startingTurretAngle = Turret.robotCentricPosition
-    var closest90 = Turret.robotCentricPosition
     var doingForwardFlip = false
+    var closest90 = Turret.robotCentricPosition
     return command("Flip Cone", Turret, Extendavator) {
-        startingTurretAngle = Turret.robotCentricPosition
+        val startingTurretAngle = Turret.robotCentricPosition
         doingForwardFlip = flipDirection == FlipDirection.FORWARD
         println("Flipping cone ${flipDirection.name}")
         parallel({

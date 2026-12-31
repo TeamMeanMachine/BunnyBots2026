@@ -6,94 +6,101 @@ import org.team2471.frc.lib.hardware.ctre.ApplyModuleStatesVoltage
 import org.team2471.frc.lib.units.asRotation2d
 import org.team2471.frc.lib.units.degrees
 import org.littletonrobotics.junction.Logger
+import org.team2471.frc.lib.commands.command
+import org.team2471.frc.lib.commands.periodic
+import org.team2471.frc.lib.control.dpad
+import org.wpilib.driverstation.POVDirection
+import org.wpilib.math.geometry.Translation2d
+import org.wpilib.math.kinematics.ChassisVelocities
+import org.wpilib.math.kinematics.SwerveModuleVelocity
+import org.wpilib.system.Timer
+import org.wpilib.units.measure.Angle
 
 
-//fun joystickTest(): Command { TODO: CODE
-//    val joystickValues = mutableListOf<Translation2d>()
-//
-//
-//    return Commands.run({
-//        val translation = OI.rawDriveTranslation
-//        if (translation.norm > 0.5) {
-//            if (Math.random() > 0.5) {
-////                joystickValues.clear()
-//                joystickValues.add(translation)
-//            }
-//            Logger.recordOutput("joystickValues", *joystickValues.toTypedArray())
-//            Logger.recordOutput("rawJoystickValue", Translation2d(OI.driveTranslationX, OI.driveTranslationY))
-//        }
-//    }, Drive)
-//}
-//
-//fun Drive.velocityVoltTest(): Command {
-//    var v = 0.0
-//    var upPressed = false
-//    var downPressed = false
-//    return runCommand(Drive) {
-//        if (OI.driverController.dPad == Direction.UP) {
-//            upPressed = true
-//        } else if (OI.driverController.dPad == Direction.DOWN) {
-//            downPressed = true
-//        }
-//        if (OI.driverController.dPad != Direction.UP && upPressed) {
-//            upPressed = false
-//            v += 0.005
-//        }
-//        if (OI.driverController.dPad != Direction.DOWN && downPressed) {
-//            downPressed = false
-//            v -= 0.005
-//        }
-//        println("v: $v velocity: ${Drive.speeds.translation.norm}")
-//        Drive.driveVoltage(ChassisSpeeds(v, 0.0, 0.0))
-//    }
-//}
-//
-//fun Drive.leftRightStaticFFTest(moduleAngle: Angle = 0.0.degrees): Command {
-//    var leftVolts = 0.0
-//    var rightVolts = 0.0
-//
-//    var upPressed = false
-//    var downPressed = false
-//    var leftPressed = false
-//    var rightPressed = false
-//    return runCommand(Drive) {
-//
-//
-//        when (OI.driverController.dPad) {
-//            Direction.UP -> { upPressed = true }
-//            Direction.DOWN -> { downPressed = true }
-//            Direction.LEFT -> { leftPressed = true }
-//            Direction.RIGHT -> { rightPressed = true }
-//            else -> {}
-//        }
-//
-//        if (OI.driverController.dPad != Direction.UP && upPressed) {
-//            upPressed = false
-//            leftVolts += 0.005
-//            rightVolts += 0.005
-//        }
-//        if (OI.driverController.dPad != Direction.DOWN && downPressed) {
-//            downPressed = false
-//            leftVolts -= 0.005
-//            rightVolts -= 0.005
-//        }
-//        if (OI.driverController.dPad != Direction.LEFT && leftPressed) {
-//            leftPressed = false
-//            leftVolts -= 0.005
-//        }
-//        if (OI.driverController.dPad != Direction.RIGHT && rightPressed) {
-//            rightPressed = false
-//            rightVolts -= 0.005
-//        }
-//
-//        val leftState = SwerveModuleState(leftVolts, moduleAngle.asRotation2d)
-//        val rightState = SwerveModuleState(rightVolts, moduleAngle.asRotation2d)
-//
-//        println("leftVolts: $leftVolts rightVolts: $rightVolts")
-//
-//        Drive.setControl(ApplyModuleStatesVoltage(*arrayOf(leftState, rightState, leftState, rightState)))
-//    }
-//}
+fun joystickTest() = command("JoystickTest", Drive) {
+    val joystickValues = mutableListOf<Translation2d>()
+    periodic {
+        val translation = OI.driveTranslation
+        if (translation.norm > 0.5) {
+            if (Math.random() > 0.5) {
+//                joystickValues.clear()
+                joystickValues.add(translation)
+            }
+            Logger.recordOutput("joystickValues", *joystickValues.toTypedArray())
+            Logger.recordOutput("rawJoystickValue", Translation2d(OI.rawDriveTranslationX, OI.rawDriveTranslationY))
+        }
+    }
+}
+
+fun Drive.velocityVoltTest() = command("VelocityVoltTest", Drive) {
+    var v = 0.0
+    var upPressed = false
+    var downPressed = false
+    periodic {
+        if (OI.driverController.dpad == POVDirection.UP) {
+            upPressed = true
+        } else if (OI.driverController.dpad == POVDirection.DOWN) {
+            downPressed = true
+        }
+        if (OI.driverController.dpad != POVDirection.UP && upPressed) {
+            upPressed = false
+            v += 0.005
+        }
+        if (OI.driverController.dpad != POVDirection.DOWN && downPressed) {
+            downPressed = false
+            v -= 0.005
+        }
+        println("v: $v velocity: ${Drive.velocity.norm} m/s")
+        Drive.driveVoltage(ChassisVelocities(v, 0.0, 0.0))
+    }
+}
+
+fun Drive.leftRightStaticFFTest(moduleAngle: Angle = 0.0.degrees) = command("leftRightStaticFFTest", Drive) {
+    var leftVolts = 0.0
+    var rightVolts = 0.0
+
+    var upPressed = false
+    var downPressed = false
+    var leftPressed = false
+    var rightPressed = false
+    periodic {
+
+
+        when (OI.driverController.dpad) {
+            POVDirection.UP -> { upPressed = true }
+            POVDirection.DOWN -> { downPressed = true }
+            POVDirection.LEFT -> { leftPressed = true }
+            POVDirection.RIGHT -> { rightPressed = true }
+            else -> {}
+        }
+
+        if (OI.driverController.dpad != POVDirection.UP && upPressed) {
+            upPressed = false
+            leftVolts += 0.005
+            rightVolts += 0.005
+        }
+        if (OI.driverController.dpad != POVDirection.DOWN && downPressed) {
+            downPressed = false
+            leftVolts -= 0.005
+            rightVolts -= 0.005
+        }
+        if (OI.driverController.dpad != POVDirection.LEFT && leftPressed) {
+            leftPressed = false
+            leftVolts -= 0.005
+        }
+        if (OI.driverController.dpad != POVDirection.RIGHT && rightPressed) {
+            rightPressed = false
+            rightVolts -= 0.005
+        }
+
+        val leftState = SwerveModuleVelocity(leftVolts, moduleAngle.asRotation2d)
+        val rightState = SwerveModuleVelocity(rightVolts, moduleAngle.asRotation2d)
+
+        println("leftVolts: $leftVolts rightVolts: $rightVolts")
+
+        Drive.setControl(ApplyModuleStatesVoltage(leftState, rightState, leftState, rightState))
+    }
+}
 
 /** Measures the robot's wheel radius by spinning in a circle.
 fun wheelRadiusCharacterization(): Command {
@@ -207,57 +214,56 @@ fun feedforwardCharacterization(): Command {
     )
 }*/
 
-//fun Drive.slipCurrentTest(): Command { TODO: CODE
-//    val timer = edu.wpi.first.wpilibj.Timer()
-//    return runCommand(Drive) {
-//        val volts = timer.get() * 0.01
-//        Logger.recordOutput("Test/StaterCurrent", Drive.modules.first().driveMotor.statorCurrent.valueAsDouble)
-//        Logger.recordOutput("Test/Volts", volts)
-//        Logger.recordOutput("Test/Velocity", Drive.modules.first().driveMotor.velocity.valueAsDouble)
-//        Drive.driveVoltage(ChassisSpeeds(volts, 0.0, 0.0))
-//    }.beforeRun() {
-//        timer.restart()
-//    }
-//}
+fun Drive.slipCurrentTest() = command("slipCurrentTest", Drive) {
+    val timer = Timer()
+    timer.restart()
+    periodic {
+        val volts = timer.get() * 0.01
+        Logger.recordOutput("Test/StaterCurrent", Drive.modules.first().driveMotor.statorCurrent.valueAsDouble)
+        Logger.recordOutput("Test/Volts", volts)
+        Logger.recordOutput("Test/Velocity", Drive.modules.first().driveMotor.velocity.valueAsDouble)
+        Drive.driveVoltage(ChassisVelocities(volts, 0.0, 0.0))
+    }
+}
 
-//fun Drive.questOffsetTest(): Command {
+//fun Drive.questOffsetTest() = command("Quest Offset Test", Drive) {
 //    val allPoints = mutableListOf<Pair<Angle, Pose2d>>()
-//    return run {
+//    periodicTimeout(40.0) {
 //        val questPose = questPose
 //        println(questPose)
 //        allPoints.add(Pair(questPose.rotation.toRotation2d().measure, questPose.toPose2d()))
-//        Drive.driveVelocity(ChassisSpeeds(0.0.feetPerSecond, 0.0.feetPerSecond, 18.0.degreesPerSecond))
-//    }.withTimeout(40.0).andThen(runOnce {
-//        val radiusGuesses = mutableListOf<Distance>()
-//        allPoints.forEachIndexed { index, firstPair ->
-//            val secondPair = allPoints.getOrNull(index + 1)
-//            if (secondPair != null) {
-//                val distance = firstPair.second.translation.getDistance(secondPair.second.translation).meters
-//                val dTheta = firstPair.first - secondPair.first
-//                println("dTheta${dTheta.asDegrees}")
-//                val result = distance/sin(dTheta)
-//                println("radius ${result.asFeet}")
-//                if (!result.asMeters.isNaN() && !result.asMeters.isInfinite()) {
-//                    radiusGuesses.add(result)
-//                }
+//        Drive.driveVelocity(ChassisVelocities(0.0.feetPerSecond, 0.0.feetPerSecond, 18.0.degreesPerSecond))
+//    }
+//    wait(2.0.seconds)
+//    val radiusGuesses = mutableListOf<Distance>()
+//    allPoints.forEachIndexed { index, firstPair ->
+//        val secondPair = allPoints.getOrNull(index + 1)
+//        if (secondPair != null) {
+//            val distance = firstPair.second.translation.getDistance(secondPair.second.translation).meters
+//            val dTheta = firstPair.first - secondPair.first
+//            println("dTheta${dTheta.asDegrees}")
+//            val result = distance/sin(dTheta)
+//            println("radius ${result.asFeet}")
+//            if (!result.asMeters.isNaN() && !result.asMeters.isInfinite()) {
+//                radiusGuesses.add(result)
 //            }
 //        }
+//    }
 //
-//        radiusGuesses.removeFirst()
-//        radiusGuesses.removeFirst()
-//        radiusGuesses.removeFirst()
-//        radiusGuesses.removeFirst()
-//        radiusGuesses.removeFirst()
+//    radiusGuesses.removeFirst()
+//    radiusGuesses.removeFirst()
+//    radiusGuesses.removeFirst()
+//    radiusGuesses.removeFirst()
+//    radiusGuesses.removeFirst()
 //
 //
 //
-//        var averageRadius = 0.0.meters
-//        radiusGuesses.forEach {
-//            averageRadius += (it / radiusGuesses.size.toDouble()).absoluteValue()
-//        }
+//    var averageRadius = 0.0.meters
+//    radiusGuesses.forEach {
+//        averageRadius += (it / radiusGuesses.size.toDouble()).absoluteValue()
+//    }
 //
-//        println("Radius: ${averageRadius.asFeet} RadiusCalculatons: ${radiusGuesses.size}")
-//        val questTransform = Translation2d(averageRadius.asMeters, Drive.heading)
-//        println("quest transform: (±${questTransform.x.meters.asFeet}, ±${questTransform.y.meters.asFeet}) feet")
-//    }.beforeWait(2.0))
+//    println("Radius: ${averageRadius.asFeet} RadiusCalculatons: ${radiusGuesses.size}")
+//    val questTransform = Translation2d(averageRadius.asMeters, Drive.heading)
+//    println("quest transform: (±${questTransform.x.meters.asFeet}, ±${questTransform.y.meters.asFeet}) feet")
 //}
