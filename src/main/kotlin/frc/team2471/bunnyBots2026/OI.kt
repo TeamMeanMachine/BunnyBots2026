@@ -113,8 +113,8 @@ object OI {
 
             driverController.leftBumper().and { hypot(driverController.rightX, driverController.rightY) > 0.9 }.whileTrue(turretSnapJoystickClosest45())
 
-            driverController.leftStick().whileTrue(gamebreaker())
-            driverController.rightStick().whileTrue(staticAim())
+            driverController.leftClawGrip().whileTrue(gamebreaker())
+            driverController.rightClawGrip().whileTrue(staticAim())
 
 
 //        driverController.x().whileTrue(simpleLineUpAndAim())
